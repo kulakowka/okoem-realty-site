@@ -2,18 +2,25 @@
 // <GenplanSvg> (§7.3 Г, 30 §30.14.2, D65, D77): генплан ЖК из src/data/genplan/{zhk}.json (lib/plan/genplan.ts).
 //   full    — инлайн T10: корпуса в продаже — <a> на шахматку или #k{n}, ТХ — на лот; CSS —
 //             styles/plans/critical/genplan.css (импортирует страница), подсветка из списка — <genplan-map> (lot);
-//   preview — файл /plans/genplan-{zhk}.svg: <img loading="lazy" width height alt>, HTML-список корпусов — у страницы.
+//   preview — файл /plans/genplan-{zhk}.svg: <img loading="lazy" width height alt> в боксе 4:3 (PREVIEW_SIZE; метки файла —
+//             в px при любой ширине, ревью сайта r1 desktop P1-4), HTML-список корпусов — у страницы.
 // Файл корпуса для вкладки «Генплан» лота — /plans/genplan-{zhk}-k{n}.svg, блока ТХ — -t{n}.svg (hasGenplanFile, genplanSize).
 import type { GenplanSvgProps } from '~/types/contracts';
-import { genplanAlt, genplanSize, genplanSvg } from '~/lib/plan/genplan';
+import { genplanAlt, genplanSvg, PREVIEW_SIZE } from '~/lib/plan/genplan';
 
 type Props = GenplanSvgProps;
 const { zhk, variant } = Astro.props;
-const size = genplanSize(zhk);
 ---
 
 {variant === 'full' ? (
   <Fragment set:html={genplanSvg(zhk, { mode: 'inline' })} />
 ) : (
-  <img src={`/plans/genplan-${zhk}.svg`} width={size.w} height={size.h} loading="lazy" decoding="async" alt={genplanAlt(zhk)} />
+  <img
+    src={`/plans/genplan-${zhk}.svg`}
+    width={PREVIEW_SIZE.w}
+    height={PREVIEW_SIZE.h}
+    loading="lazy"
+    decoding="async"
+    alt={genplanAlt(zhk)}
+  />
 )}

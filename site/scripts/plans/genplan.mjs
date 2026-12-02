@@ -51,10 +51,21 @@ if (preview) {
   const { locationSvg, LOCATION_IDS } = await import('../../src/lib/plan/location.ts');
   const dir = join(process.cwd(), '.cache', 'plans', 'preview');
   mkdirSync(dir, { recursive: true });
+  // превью генплана и локация — корень без размеров (метки в px, окно = бокс <img>): растр — в боксах T03/T01 на 320 и
+  // 1440 (288 × 216, 755 × 566); файл корпуса — по viewBox, 1200 px
+  const BOXES = [
+    [288, 216],
+    [755, 566],
+  ];
+  const atBox = (svg, w, h) =>
+    svg.replace('<svg xmlns="http://www.w3.org/2000/svg"', `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"`);
   for (const r of genplanFileRefs()) {
     const svg = genplanSvg(r.zk, { mode: 'file', ...(r.highlight ? { highlight: r.highlight } : {}) });
-    writeFileSync(join(dir, `${r.file}.png`), rasterize(svg, 1200));
+    if (r.highlight) writeFileSync(join(dir, `${r.file}.png`), rasterize(svg, 1200));
+    else for (const [w, h] of BOXES) writeFileSync(join(dir, `${r.file}-${w}.png`), rasterize(atBox(svg, w, h), w));
   }
-  for (const id of LOCATION_IDS) writeFileSync(join(dir, `lokaciya-${id}.png`), rasterize(locationSvg(id, { mode: 'file' }), 1200));
+  for (const id of LOCATION_IDS)
+    for (const [w, h] of BOXES)
+      writeFileSync(join(dir, `lokaciya-${id}-${w}.png`), rasterize(atBox(locationSvg(id, { mode: 'file' }), w, h), w));
   console.log(`PNG → ${dir}`);
 }

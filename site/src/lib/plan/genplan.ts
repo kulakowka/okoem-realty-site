@@ -4,9 +4,10 @@
 //            продан — sold-100 со штриховкой, без ссылки и пина (40 §40.7.4; есть в HTML-списке, плашка ≥ 600 —
 //            «Д6 · продан»); бронь ТХ — status-warn-bg со
 //            штриховкой (30 §30.3.3); очередь concept — пунктир без ссылок и чисел с фразой D10;
-//   file   — /plans/genplan-{zk}.svg (превью) и /plans/genplan-{zk}-k{n}.svg (вкладка «Генплан» лота: корпус залит
-//            pine-700, номер chalk-0): только атрибуты, из текста — номера корпусов, «С» и «50 м»; кегль — по
-//            пропорции файла, ≥ 12 px в своём боксе (fileMarks).
+//   file   — /plans/genplan-{zk}.svg (превью T03: окно 4:3, номера, север и линейка в px при любой ширине бокса —
+//            renderPreview) и /plans/genplan-{zk}-k{n}.svg (вкладка «Генплан» лота: корпус залит pine-700, номер
+//            chalk-0; кегль — по пропорции файла, ≥ 12 px в своём боксе, fileMarks): только атрибуты, из текста —
+//            номера корпусов, «С» и «50 м».
 // Пины и плашки — markers.ts: у торца корпуса или сбоку, без наложений на всех ступенях --map-s и не на чужих фигурах
 // (корпуса, блоки и дома ТХ — любые, в том числе проданные и concept); тень корпуса — по высоте. Север вверху,
 // линейка 50 м.
@@ -14,7 +15,22 @@ import type { GenplanFile, LotStatus, ProjectId } from '../../types/catalog.ts';
 import { byId, buildingView, lotView } from '../catalog/indexes.ts';
 import { getCatalog, type Catalog } from '../catalog/load.ts';
 import { FORMS, plural, pluralForm } from '../plural.ts';
-import { boxOf, clipConvex, esc, lineD, lowerFirst, mapBar, mapNorth, n1, polyArea, polyD, smoothD, type Box, type XY } from './carto.ts';
+import {
+  boxOf,
+  clipConvex,
+  clipLine,
+  esc,
+  lineD,
+  lowerFirst,
+  mapBar,
+  mapNorth,
+  n1,
+  polyArea,
+  polyD,
+  smoothD,
+  type Box,
+  type XY,
+} from './carto.ts';
 
 export { lowerFirst };
 import { color, readGenplan } from './files.ts';
@@ -554,7 +570,7 @@ export function genplanSvg(zk: ProjectId, o: GenplanRenderOptions): string {
   const hit = svgMemo.get(key);
   if (hit) return hit;
   const m = genplanModel(zk);
-  const out = o.mode === 'inline' ? renderInline(m) : renderFile(m, o.highlight);
+  const out = o.mode === 'inline' ? renderInline(m) : o.highlight ? renderFile(m, o.highlight) : renderPreview(m);
   svgMemo.set(key, out);
   return out;
 }
@@ -940,6 +956,225 @@ function renderFile(m: GenplanModel, highlight?: string): string {
   const nat = fileSize(f);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${nat.w}" height="${nat.h}">${parts.join('')}</svg>`;
 }
+
+// ── Превью /plans/genplan-{zk}.svg (T03 B05): метки в px поверх карты ──
+
+/**
+ * Окно превью — 4:3, как бокс `.zhk-map` T03 (img 100 % × 100 %): viewBox данных, расширенный по меньшей стороне с
+ * центром; природа и проезды на краю кадра продлеваются до края окна (ревью сайта r1 desktop P1-4: файл 1,25 в боксе
+ * 4:3 — поля по бокам)
+ */
+export function previewView(f: GenplanFile): Box {
+  const [, , w, h] = f.viewBox;
+  if (w / h < 4 / 3) {
+    const vw = (h * 4) / 3;
+    return { x0: n1((w - vw) / 2), y0: 0, x1: n1((w + vw) / 2), y1: h };
+  }
+  const vh = (w * 3) / 4;
+  return { x0: 0, y0: n1((h - vh) / 2), x1: w, y1: n1((h + vh) / 2) };
+}
+/** Ширины бокса превью, px: T03 B05 от 320 (288) до 1440 (755) и запас */
+const PREVIEW_W = [288, 328, 360, 420, 480, 600, 700, 800] as const;
+/** Ступени раскладки превью: единиц окна на px */
+export const previewSteps = (v: Box) => PREVIEW_W.map((bw) => (v.x1 - v.x0) / bw);
+/** Натуральный размер превью для <img width height>: бокс 4:3 */
+export const PREVIEW_SIZE = { w: 800, h: 600 } as const;
+
+/** Вершины на краю кадра данных — к краю окна v (многоугольники природы отсечены кадром) */
+const toView = (poly: readonly XY[], f: GenplanFile, v: Box): XY[] => {
+  const [, , w, h] = f.viewBox;
+  return poly.map(([x, y]) => [x <= 0.5 ? v.x0 : x >= w - 0.5 ? v.x1 : x, y <= 0.5 ? v.y0 : y >= h - 0.5 ? v.y1 : y]);
+};
+/** Концы проезда на краю кадра данных — продлить по крайнему отрезку до края окна v */
+function lineToView(line: readonly XY[], f: GenplanFile, v: Box): XY[] {
+  const [, , w, h] = f.viewBox;
+  const edge = ([x, y]: XY) => x <= 0.5 || x >= w - 0.5 || y <= 0.5 || y >= h - 0.5;
+  const out = [...line];
+  const push = (p: XY, q: XY): XY => {
+    const d = unit([p[0] - q[0], p[1] - q[1]]);
+    return [p[0] + d[0] * 4000, p[1] + d[1] * 4000];
+  };
+  if (out.length > 1 && edge(out[0] as XY)) out[0] = push(out[0] as XY, out[1] as XY);
+  if (out.length > 1 && edge(out.at(-1) as XY)) out[out.length - 1] = push(out.at(-1) as XY, out.at(-2) as XY);
+  return (clipLine(out, v)[0] ?? [...line]).map(([x, y]) => [n1(x), n1(y)] as XY);
+}
+
+/** Пин превью, px: круг 28 и номер 13/600 (как пины T10 < 600); номер из трёх знаков — капсула (Arial шире Onest до 7 %) */
+const prevPinW = (short: string) => Math.max(2 * PIN.r, Math.ceil(measure(short, PIN.fs, 600).w * 1.07) + 2 * PIN_PAD);
+/** Номер без круга (превью с числом номеров > FILE_DENSE): строка 13/600 с подложкой 1,5 px — габарит прописных */
+const prevTextW = (short: string) => Math.ceil(measure(short, PIN.fs, 600).w * 1.07) + 4;
+
+export interface PreviewLayout {
+  v: Box;
+  steps: number[];
+  targets: GpBuilding[];
+  placed: Placed[];
+  plain: boolean;
+  /** линейка: левый край и линия, единицы; длина — scaleLen */
+  bar: { x0: number; y: number };
+  /** север: угол окна (left — левый верхний) */
+  north: { left: boolean };
+  frame: Placed[];
+}
+const previewMemo = new Map<string, PreviewLayout>();
+/**
+ * Раскладка превью на ступенях previewSteps (бокс 288 … 800): номера непроданных корпусов в px — у торца или сбоку,
+ * с выноской в тесноте, не на чужих корпусах и ближе к своему (markers.ts); север и линейка — в углах окна, мимо
+ * корпусов; въезды — стрелки 18 px
+ */
+export function previewLayout(m: GenplanModel): PreviewLayout {
+  const hit = previewMemo.get(m.file.zk);
+  if (hit) return hit;
+  const f = m.file;
+  const v = previewView(f);
+  const steps = previewSteps(v);
+  const s0 = Math.max(...steps);
+  const [vw, vh] = [v.x1 - v.x0, v.y1 - v.y0];
+  const len = scaleLen(f);
+  const polys = m.buildings.map((b) => b.poly);
+  const free = (b: Box) => polys.every((p) => polyInBox(p, boxOf(p), b) <= 0.01);
+  // линейка: левый нижний угол, правый нижний, левый верхний — блок с подписью при самой мелкой ступени (бокс 288)
+  const barBox = (x0: number, y: number): Box => ({
+    x0: x0 - 4 * s0,
+    x1: x0 + Math.max(len, 40 * s0) + 4 * s0,
+    y0: y - 20 * s0,
+    y1: y + 4 * s0,
+  });
+  const [mx, my] = [0.045 * vw, 0.045 * vh];
+  const spots: [number, number][] = [
+    [v.x0 + mx, v.y1 - my],
+    [v.x1 - mx - len, v.y1 - my],
+    [v.x0 + mx, v.y0 + my + 20 * s0],
+  ];
+  const [bx, by] = spots.find(([x, y]) => free(barBox(x, y))) ?? (spots[0] as [number, number]);
+  const northAt = (left: boolean): Placed => ({ at: [left ? v.x0 : v.x1, v.y0], off: [left ? 22 : -22, 26], w: 20, h: 38 });
+  const left = !free(markBox(northAt(false), s0)) && free(markBox(northAt(true), s0));
+  const frame: Placed[] = [
+    northAt(left),
+    { at: [bx + len / 2, by], off: [0, -11], w: 40, h: 18 },
+    { at: [bx, by], off: [0, -2], w: 6, h: 8 },
+    { at: [bx + len, by], off: [0, -2], w: 6, h: 8 },
+    ...genplanGates(m).map(arrowMark),
+  ];
+  const targets = filePins(m);
+  const plain = targets.length > FILE_DENSE;
+  const boxes = new Map(m.buildings.map((b) => [b.id, boxOf(b.poly)]));
+  const placed = layoutMarks(
+    targets.map((b): MarkSpec => {
+      // номер без круга — не цель касания: без поля PIN_GAP (СГ: 11 номеров в боксе 288)
+      const [w, h] = plain ? [prevTextW(b.short), 14] : [prevPinW(b.short), 2 * PIN.r];
+      const gap = plain ? 0 : PIN_GAP;
+      return {
+        w: w + 2 * gap,
+        h: h + 2 * gap,
+        cands: pinCands(b.poly, h / 2, 1, w / 2),
+        avoid: [...boxes].filter(([k]) => k !== b.id).map(([, x]) => x),
+        block: m.buildings.filter((x) => x.id !== b.id).map((x) => x.poly),
+        own: b.poly,
+        // номер без круга на своём доме прячет его (ревью plans r1 P1-4) — дороже, чем пину
+        ownW: plain ? 400 : 60,
+        nearest: true,
+      };
+    }),
+    steps,
+    v,
+    frame,
+  );
+  const out: PreviewLayout = { v, steps, targets, placed, plain, bar: { x0: bx, y: by }, north: { left }, frame };
+  previewMemo.set(f.zk, out);
+  return out;
+}
+
+/**
+ * Превью-файл (ревью сайта r1 desktop P1-4: номера-круги 75 px и срезанный «К6» в боксе 751 px): корень без размеров и
+ * viewBox — окно картинки равно боксу 4:3; карта — вложенный <svg viewBox> окна previewView с
+ * preserveAspectRatio="none", контуры — non-scaling-stroke; номера, север, подпись линейки и въезды — вложенные
+ * <svg x y> в % окна с содержимым в px: пин 28 и номер 13 при любой ширине бокса (как пины T10 < 600)
+ */
+function renderPreview(m: GenplanModel): string {
+  const f = m.file;
+  const c = color;
+  const ink = c('ink-800');
+  const ns = ' vector-effect="non-scaling-stroke"';
+  const lay = previewLayout(m);
+  const { v } = lay;
+  const [vw, vh] = [v.x1 - v.x0, v.y1 - v.y0];
+  const nat = (polys: readonly (readonly XY[])[]) => polys.map((p) => smoothD(toView(p, f, v), v)).join('');
+  const map: string[] = [`<rect x="${v.x0}" y="${v.y0}" width="${n1(vw)}" height="${n1(vh)}" fill="${c('chalk-50')}"/>`];
+  if (f.green?.length) map.push(`<path d="${nat(f.green as XY[][])}" fill="${c('moss-100')}"/>`);
+  if (f.water?.length)
+    map.push(`<path d="${nat(f.water as XY[][])}" fill="${c('sky-100')}" stroke="${c('water-300')}" stroke-width="1"${ns}/>`);
+  if (f.roads.length)
+    map.push(
+      `<path d="${f.roads.map((r) => lineD(lineToView(r as XY[], f, v))).join('')}" fill="none" stroke="${c('chalk-200')}" stroke-width="${roadW(f)}" stroke-linecap="round" stroke-linejoin="round"/>`,
+    );
+  if (m.plots.length) map.push(`<path d="${groupD(m.plots)}" fill="${c('chalk-100')}" stroke="${c('chalk-300')}" stroke-width="1"${ns}/>`);
+  const live = m.buildings.filter((b) => b.state !== 'concept');
+  map.push(`<path d="${groupD(live.map((b) => shadowOf(b, f)))}" fill="${c('chalk-300')}"/>`);
+  const stroke = (col: string, sw = 1.5) => ` stroke="${c(col)}" stroke-width="${sw}" stroke-linejoin="round"${ns}`;
+  const st = structures(m);
+  if (st.length) map.push(`<path d="${groupD(st)}" fill="${c('chalk-200')}"${stroke('stone-600', 1)}/>`);
+  const concept = m.buildings.filter((b) => b.state === 'concept');
+  if (concept.length)
+    map.push(`<path d="${groupD(concept.map((b) => b.poly))}" fill="none"${stroke('stone-600')} stroke-dasharray="6 4"/>`);
+  const fill = (b: GpBuilding) => (b.kind === 'townhouseBlock' ? 'cedar-100' : b.state === 'sold' ? 'sold-100' : 'chalk-200');
+  for (const tone of ['chalk-200', 'sold-100', 'cedar-100'] as const) {
+    const set = live.filter((b) => fill(b) === tone);
+    if (set.length) map.push(`<path d="${groupD(set.map((b) => b.poly))}" fill="${c(tone)}"${stroke('ink-800')}/>`);
+  }
+  // проданные корпуса и дома ТХ — штриховка поверх sold-100 (40 §40.7.4), линиями без <pattern>
+  const thSold = live.flatMap((b) => b.units.filter((u) => u.status === 'sold' && !u.presale)).map((u) => u.poly);
+  if (thSold.length) map.push(`<path d="${groupD(thSold)}" fill="${c('sold-100')}"/>`);
+  const sold = [...live.filter((b) => b.kind === 'house' && b.state === 'sold').map((b) => b.poly), ...thSold];
+  if (sold.length)
+    map.push(`<path d="${sold.map((poly) => hatchPolyD(poly, 12 * Math.SQRT2)).join('')}" fill="none"${stroke('stone-500', 1)}/>`);
+  const secs = live.flatMap((b) => [...(b.sections.length > 1 ? b.sections : []), ...b.units.map((u) => u.poly)]);
+  if (secs.length) map.push(`<path d="${groupD(secs)}" fill="none"${stroke('ink-800', 0.75)}/>`);
+  // линейка 50 м: отрезок — в единицах (масштаб), штрихи и подпись 12 stone-700 — в px
+  const len = n1(scaleLen(f));
+  const { x0: bx, y: by } = lay.bar;
+  const stone = c('stone-700');
+  map.push(`<path d="M${n1(bx)} ${n1(by)}h${len}" stroke="${stone}" stroke-width="1"${ns}/>`);
+  const at = ([x, y]: XY, inner: string) =>
+    `<svg x="${n2(((x - v.x0) / vw) * 100)}%" y="${n2(((y - v.y0) / vh) * 100)}%" overflow="visible">${inner}</svg>`;
+  const marks: string[] = [];
+  for (const g of genplanGates(m)) marks.push(at(g.at, `<path d="${arrowD([0, 0], g.dir, 1)}" fill="${ink}"/>`));
+  lay.targets.forEach((b, i) => {
+    const p = lay.placed[i] as Placed;
+    const [x, y] = p.off.map(n1) as [number, number];
+    const lead = p.lead ? `<path d="M0 0L${n1(p.lead[0])} ${n1(p.lead[1])}" stroke="${ink}" stroke-width="1"/>` : '';
+    const text = (extra = '') =>
+      `<text x="${x}" y="${n1(y + PIN.base)}" font-size="${PIN.fs}" fill="${ink}"${extra}>${esc(b.short)}</text>`;
+    if (lay.plain) {
+      marks.push(at(p.at, lead + text(` stroke="${c('chalk-0')}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`)));
+      return;
+    }
+    const pw = prevPinW(b.short);
+    const shape =
+      pw > 2 * PIN.r
+        ? `<rect x="${n1(x - pw / 2)}" y="${n1(y - PIN.r)}" width="${pw}" height="${2 * PIN.r}" rx="${PIN.r}"`
+        : `<circle cx="${x}" cy="${y}" r="${PIN.r}"`;
+    marks.push(at(p.at, `${lead}${shape} fill="${c('chalk-0')}" stroke="${ink}" stroke-width="1.5"/>${text()}`));
+  });
+  const halo = ` stroke="${c('chalk-50')}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`;
+  marks.push(
+    at([bx, by], `<path d="M0.5 0V-5" stroke="${stone}"/>`),
+    at([bx + len, by], `<path d="M-0.5 0V-5" stroke="${stone}"/>`),
+    at([bx + len / 2, by], `<text y="-7" font-size="12" font-weight="400" fill="${stone}"${halo}>${SCALE_M} м</text>`),
+  );
+  const nx = lay.north.left ? 22 : -22;
+  marks.push(
+    at(
+      [lay.north.left ? v.x0 : v.x1, v.y0],
+      `<path d="M${nx} 10l6 16l-6 -4l-6 4Z" fill="${ink}"/><text x="${nx}" y="41" font-size="12" fill="${ink}"${halo}>С</text>`,
+    ),
+  );
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" font-family="Arial, sans-serif" font-weight="600" text-anchor="middle">` +
+    `<svg viewBox="${n1(v.x0)} ${n1(v.y0)} ${n1(vw)} ${n1(vh)}" preserveAspectRatio="none">${map.join('')}</svg>${marks.join('')}</svg>`
+  );
+}
+const n2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Корпуса с номером в превью-файле: не concept и не проданные (проданные — штриховкой) */
 export const filePins = (m: GenplanModel) => m.buildings.filter((b) => b.state !== 'concept' && b.state !== 'sold');
