@@ -36,6 +36,16 @@ describe('qa/reach.mjs firstReachable', () => {
     await page.close();
   });
 
+  it('контекст без JS (nojs.spec): цель у низа — без зависания на кадрах (accept qa 02.12)', async () => {
+    const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 360, height: 640 } });
+    const page = await ctx.newPage();
+    await page.setContent(`<!doctype html><body><div style="height:2000px"></div><a class="b" href="/x/">Лот</a></body>`);
+    const t = Date.now();
+    expect(await firstReachable(page.locator('.b'))).not.toBeNull();
+    expect(Date.now() - t).toBeLessThan(1_500);
+    await ctx.close();
+  });
+
   it('цель у нижнего края — в центре окна; перекрытая первая — берётся следующая', async () => {
     const page = await pageWith(
       `<body style="margin:0"><div style="height:2000px"></div>

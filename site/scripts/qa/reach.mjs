@@ -44,11 +44,15 @@ export function leavingBar(el) {
 }
 
 /**
- * Дождаться покоя бара: 2 кадра (IO ставит или снимает `cta-in-view` после прокрутки), затем конец его переходов (≤ timeout)
+ * Дождаться покоя бара: 2 кадра (IO ставит или снимает `cta-in-view` после прокрутки), затем конец его переходов (≤ timeout).
+ * Без `html.js` (контекст без JS — `nojs.spec`, тестовые страницы) — сразу: бар без JS не движется, а кадры в контексте
+ * с `javaScriptEnabled: false` не приходят — rAF в evaluate висел до таймаута теста (accept qa 02.12: nojs × 3)
  * @param {import('playwright').Page} page
  */
 export async function settleBar(page, timeout = 2_000) {
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  if (!(await page.evaluate(() => document.documentElement.classList.contains('js')).catch(() => false))) return;
+  const frames = page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
+  await Promise.race([frames, new Promise((r) => setTimeout(r, timeout))]);
   await page.waitForFunction(barIdle, undefined, { timeout, polling: 'raf' }).catch(() => {});
 }
 
