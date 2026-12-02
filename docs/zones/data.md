@@ -45,12 +45,13 @@
 | `accept data` 02.12 · `b7951a1` (90 с) | ❌ 2 красных гейта шага 2, оба — следствия у соседей: `unit` 2 из 4 878 (`construction.test` complex — у них сделано; `feeds-assert.test` qa-gates — нужен синтетический образец), `zone-guard` 5 «незакоммичено» — пересобранные в дереве `genplan/{tz,oy,vl}.json`, `location/{vl,portfolio}.json` plans (без них prebuild ✗ `genplan --check`). `check` 0/0/0 (716 файлов), `lint`, `contrast`, `lint-styles`, `lint-content` ✓. Остановился на шаге 2 — дальше `verify --keep-going` |
 | `verify --zone data --keep-going` · `b7951a1` | `build` ✓ 843 стр. (204 с); `html-validate` ✓ 843; `seo-assert`, `url-lock`, `feeds-assert`, `link-graph`, `iptc`, `media`, `motion`, `ad-area`, `contract` (src и dist), `links` (2 312, битых 0) ✓; `lint-ads` △ 6, `uniqueness` △ 75; `budget` ✗ 1 — `[island] lot-filter` 18,01 > 18 (п. «бюджет» выше); `e2e` прерван — коммит устарел |
 | `accept data` 02.12 16:55 МСК · `e37c76b` (249 с) | ❌ 2 красных шага 2, оба не data: `unit` 3 из 4 879 — `construction.test` (complex, сделано в `8e9e240`), `feeds-assert.test` (qa-gates, синтетический образец), `spike-lib.test` «вес br standinCss» (qa) — отдельно 14/14 ✓, под нагрузкой 3 параллельных accept; `zone-guard` 5 «незакоммичено» — те же выходы plans (абзац выше). `check` 0/0/0 (716), `lint`, `contrast`, `lint-styles`, `lint-content`, `contract` ✓ |
-| `verify --zone data --keep-going --skip e2e` · `e37c76b` | ждёт слот семафора (18:00–…) — итог допишу |
+| `verify --zone data --keep-going --skip e2e` · `1017d3a` (= `e37c76b` + заметка; 1 044 с, слот ждал ≈ 60 мин) | ❌ 2 — те же `unit` 2 (complex, qa-gates) и `zone-guard` 5 «незакоммичено» (выходы plans). `build` ✓ 843 стр.; **`budget` ✓** (△ 696 предупреждений, ошибок 0) — граф движка `lot-filter` **18 316 Б br = 17,89 КБ** < 18 (было 18,01 — правка `d62eac3` сработала); `html-validate` 843, `seo-assert`, `url-lock`, `feeds-assert`, `link-graph`, `iptc`, `media`, `motion`, `ad-area`, `contract` (dist), `links` 2 312 / битых 0, `glyphs` ✓; `lint-ads` △ 6, `uniqueness` △ 75, `storage-check` △ 1; LH, layout, overflow — эталонов data нет |
+| глазами (сборка `1017d3a`, 360 и 1440) | `/akcii/oy-parking-30/` @360 — H1 «Скидка на машино-место в «Ольховом яре»» в 2 строки (было 5); `/akcii/vl-pervye-20/` — в условиях «Список квартир акции — на её странице.»; рядом ещё «…назовёт менеджер со дня старта продаж.» — `lead` T20 buy (`akcii/[slug].astro:96`, письмо buy уже есть) |
 | vitest зоны (`src/lib/catalog`, `pricing`, `scripts/{catalog,docs}`, `src/pages/feeds`) | 23 файла · 478 ✓ · 1 skip |
 | vitest всех · `e37c76b` | 162 файла · 4 869 ✓ · 2 ✗ (те же два у соседей) · 8 skip |
 | plans с пересобранными файлами | `src/lib/plan` 2 069 ✓ (`genplan.test` 184/184); азимуты ВЛ 110°/112° и ТЗ 116° роняли подписи — взяты 115/115/118 |
 | `catalog/check`, `landings --check`, `client`, `make-pdf` | ✓ 6 файлов = генерации; 27 посадочных (10 у порога); `catalog.json` 39 975 Б / 6,4 КБ br; 29 PDF (Chrome 158.0.8127.91 — кеш пересобран) |
-| `zone-guard data` · `e37c76b` | ✓ 17 файлов к `main`, TODO 0 |
+| `zone-guard data` · `1017d3a` | ✓ 18 файлов к `main` (с заметкой); метка заглушки в заметке (цитата из письма content, строка интеграции r1) переписана словами — TODO 0 |
 | глазами (сборка `b7951a1`, 390 и 1440) | `oy-k1-10` @390 — «2,3 ч солнца в марте» (было «Без прямого солнца»), роза плана — окна на СЗ; `/kvartiry/` @1440 первый ряд — студия ТЗ «2,1 ч», студия ОЯ «2,3 ч»; T11 ТЗ @1440 — очереди «71–78 %» и «51–56 %», корпуса 75 · 78 · 71 и 51 · 54 · 56; `/zhk/vysokiy-lug/lokaciya/` — «Можайское шоссе, 46 км · Одинцовский г. о., Звенигород»; генплан ОЯ — повёрнут на 45°, подписи чисто; превью генплана ВЛ — стрелка въезда на «50 м» (plans) |
 
 ### Отложено (ревью сайта r1)
@@ -100,7 +101,7 @@ npx vitest run src/lib/catalog -t 'СанПиН|корпус|routes'
 | lot | 3 теста ждут прежнюю букву: `lot-page.test.ts:42` (у блока ТХ `genplanFile` теперь `…-t2.svg`), `:112–114` (`sg-t2-1` — 0 похожих), `plan-page.test.ts:51` (`soldout` СЛ-пентхаусы — 0). B20 при 0 — без блока | `inbox/lot.md` |
 | plans | `structures` в схеме, файлы `genplan-{zhk}-t{n}.svg`, `L06BL` в рядах B | `inbox/plans.md` |
 | core | D137 п. 5 через `statusAs` — подтвердить; 10 §10.5 и §10.10 п. 4; `dateLegal()` при «года» в `dateText()` | `inbox/core.md` |
-| content | `ROLE_RU` и `TODO(core)` в `content/legal.ts` снять | `inbox/content.md` |
+| content | `ROLE_RU` и метку заглушки core в `content/legal.ts` снять | `inbox/content.md` |
 | qa-gates | `buildingStateOf()` — `hand-over` только с РВЭ; даты с «года» | `inbox/qa-gates.md` |
 | complex, catalog | новый `zhkStage()`, строки солнца, `similar()` < 4, `{x:text}` с U+00A0 перед «года» | `inbox/complex.md`, `inbox/catalog.md` |
 | qa-gates | `floorsRange()` — общая функция «Этажи» (D140 п. 2), взять вместо своей копии | `inbox/qa-gates.md` |
