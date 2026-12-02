@@ -3,6 +3,32 @@
 > Каркас Astro, токены, шрифты, слои JS, каркас страницы, UI-компоненты §7.3 Г, маршруты и SEO-основа. Ядро — `docs/spec/SPEC.md` §3, §6, §7; модули 30, 40, 50, 60, 70.
 > Пути — от `site/`. Порт зоны — 4401, `astro dev` — 4300 (`DEV_PORT`).
 
+## Фаза 2 · Интеграция r2 — красное core (02.12.2026)
+
+Отчёт — `docs/reviews/integration-r2.md` (пункты core 1–5). `git merge main` — fast-forward на `e8c7e59`, рабочее дерево было чистым. Код — `0a28db9`, `cf8802c`. e2e по сборке зоны: `dates.spec` «карта сайта» — тело ✓ (остался ✗ «в `<template>`» — complex); мега-меню `keyboard` 1024/1440 и 1024×700, 1180×740, `a11y`, `motion` — 8 ✓ (chromium-1440, webkit-1440); `dialogs` + `layers` webkit-iphone и chromium-1440 — 151 ✓.
+
+### Готовность
+
+accept `cf8802c` (02.12, 2 199 с) — ❌ только `e2e` 16 ✗, все чужие: buy × 5 (`calc` «семейная, 2 детей» × 3, `a11y` «FamilyCheck: результат» × 2), complex × 1 (`keyboard` T03:vl — кольцо `PlanCard` срезано `ul.zhk-apt__plans`), `dates.spec` × 10 — 8 `[data-after] скрыт` (`div.lead__ctx[hidden]`, методика qa-gates) и 2 «в `<template>`» (мега `ZhkCard menu` — complex `pageDated`). Своё зелёное: `budget` 0 ошибок (L2 frame **3 106 Б br**, core ≈ 2,30 КБ), `check` 0, `unit` 4 849 ✓, `zone-guard` ✓, `contract` ✓, `transfer` ✓, `layout`, `overflow-360`, `links` ✓, LH `/karta-sayta/` и `/404.html` 100 × 4. e2e: ✗ 18 → 16 (минус `dialogs` webkit-iphone × 2), `dates.spec` — 0 строк «без `[data-before]`» вне `<template>`.
+
+### По пунктам r2
+
+| № | Пункт | Итог |
+|---|---|---|
+| 1 | D по D129 `quiz.css` и D131 (длина T01/T03) | ✅ проект **SPEC 1.5** — D144, D145, D146 (+ пометки v1.5 в D129–D131, §6.7, §1.1). `docs/spec/SPEC.md` в ветке зоны не правим (`zone-guard [own]`: владельца нет) — патч `.builds/core-spec-1.5.patch` (58 строк, `git apply` к `main`), вносит интегратор. **D144:** `quiz.css` — страничный CSS T01, T15, T16 (инлайн complex и catalog), доля convert ≤ 2,25 без квиза; метку `TODO(convert)` снимает catalog. **D145:** `[page-length]` T01, T03 ≤ 18 000 (замеры r2: 17 174 · ТЗ 17 232 · ОЯ 16 987); порог `PAGE_LENGTH` — qa. **D146:** мега-меню чанком L2 по намерению; выехавший бар 200 мс не принимает касание (40 §40.6.4 читать так). Патч проверен `git apply --check` к `main` `e8c7e59` |
+| 2 | `budget [frame]` L2 core ≈ 2,62 > 2,6 | ✅ мега-меню — чанк `frame/mega.ts` по намерению (D146). Сборка зоны 07:21: frame **3 414 → 3 094 Б br** (доли sourcemap: core **2 358 Б ≈ 2,30 КБ** ≤ 2,6, `forms/frame.ts` 736 ≤ 0,8; `header.ts` 958 → 610), `mega` 611 Б — только по наведению, фокусу или клику ≥ 64em |
+| 3 | `transfer [js-start]` T02, T11, T24, T27 `o-kompanii` 6,2 > 6; T29 14,2 > 14 | ✅ `transfer` по той же сборке (`--no-intent`): T02, T11, T24, T27 `o-kompanii` **6,23 → 5,92** (≤ 6), T29 `izbrannoe` **14,25 → 13,93** (≤ 14), T01 6,36 → 6,05 (≤ 9), T08 free 5,85 → 5,54; на старте — `frame` без `mega` (проба chromium и webkit 1440: наведение → чанк → панель ✓, уход ✓, клик ✓) |
+| 4 | `dates.spec` `/karta-sayta/` — «Старт продаж · 14 ноября» без `[data-before]` | ✅ `StageBadge dated` (пара D83: «Старт продаж · {d}» → «Продажи 1-й очереди открыты»; дата — в `<html data-start>` каждой страницы, D138). ✗ «в `<template>`» на `/karta-sayta/`, `/akcii/`, `/akcii/tz-terrasy-5/`, `/404.html` — `ZhkCard menu` в шаблоне меги: complex, `pageDated` → `() => true` (письмо) |
+| 5 | `dialogs.spec` webkit-iphone `#napisat` не открывается | ✅ каркас + → **qa** (методика). Не `commandfor` и не ранний клик L1: по трейсу r2 `firstReachable` взял `.ftr__btn` (бар скрыт SSR `cta-in-view` до L2), Playwright докрутил её к низу окна (y 599–643 из 659), в эти же ≈ 100 мс пришёл L2, IO снял `cta-in-view`, бар выехал, и тап (102, 621) попал в «Звонок» `tel:` (кадр screencast). `dialog-fallback` был загружен до клика (777 221 < 777 525 мс). **Каркас:** L2 `header.ts` — бар, выехавший по IO ◀, первые 200 мс не принимает касание (`pointer-events: none`, короче выезда `--dur-3`): тап — тому, что было под пальцем. Проба гонки (кнопка футера у нижнего края → тап через 30 · 120 · 250 мс, webkit-iphone и chromium-412): до — «Звонок» 5 из 6, после — `#napisat` — 3 из 6 (30 мс оба движка, 120 мс chromium; дальше — вне окна); accept `cf8802c`: оба теста `#napisat` ✓, 20/20 `--repeat-each 5`. qa — ждать frame перед выбором цели (письмо) |
+
+### Мега-меню чанком (D146)
+
+`frame/header.ts` держит только шлюз (и окно 200 мс бара, п. 5); общее L2 — `frame/env.ts` (`root`, `reduce` — один `matchMedia` вместо трёх, −27 Б br): `pointerover`/`focusin` шапки при `(width >= 64em)` или клик по `button[aria-controls^="mega-"]` → `import('./mega')` → `initMega(header)` (клон `<template id="tpl-mega-*">`, hover-intent 150/300, Esc, фокус, касание вне шапки, прокрутка > ½ окна) → переключатель группы. Клик до чанка не теряется (делегирован, чанк — потом `toggle`); наведение раньше чанка — по `:hover` кнопки. < 64em и без ввода чанка нет. Оценка rolldown (та же склейка, br q11): frame **3 450 → 3 120 Б**, `mega` 611 Б по намерению.
+
+### Письма (02.12)
+
+qa (`#napisat` — гонка бара, `PAGE_LENGTH` по D145, мега чанком), catalog (D144 — снять `TODO(convert)` в `catalog/critical/quiz.css`), convert (D144, `#napisat` — не формы), complex (D145, `pageDated`, `.zhk-b14`).
+
 ## Фаза 2 · Интеграция r1 — красное core и SPEC 1.4 (26.11.2026)
 
 Отчёт сортировки — `docs/reviews/integration-r1.md` (пункты core 1–9), ящик `inbox/core.md` 25–26.11. `git merge main` — fast-forward на `fbe144c` (без конфликтов, `$generated` не трогали). Код — `84ea955`, тег `contracts-v1.1`.
@@ -814,3 +840,9 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 - accept 2026-11-26 12:26 · `84ea955` · verify --zone core: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-26 12:53 · `84ea955` · verify --zone core: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 06:19 · `0a28db9` · verify --zone core: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 07:09 · `0a28db9` · verify --zone core: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 07:54 · `cf8802c` · verify --zone core: ❌ красный (dist-report/verify.md)
