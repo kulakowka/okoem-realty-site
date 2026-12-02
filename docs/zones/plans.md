@@ -780,3 +780,5 @@ bash site/scripts/qa/zone.sh dev plans     # из .wt/plans; /dev/plans/?s=maps 
 - Названия помещений при масштабе вьюера ≥ 2 (mobile P1-7, часть plans).
 - Зона касания 44 у пинов T10 < 600 (mobile P2-9, часть plans).
 - Подписи шоссе в файле `lokaciya-portfolio.svg` — только если ядро разрешит в файлах номера трасс (вопрос к 30 §30.14, «шоссе … + номер» в §30.14.3).
+
+- accept 2026-12-02 17:59 · `ad9ea23` · verify --zone plans: ✅ зелёный (dist-report/verify.md)
