@@ -222,7 +222,7 @@ describe('meta(): все страницы published() (50 §50.8, D90, D97)', ()
     expect(at('/zhk/sosnovaya-gryada/kvartiry/').h1.main).toBe('Квартиры и таунхаусы в ЖК «Сосновая гряда»');
     expect(at('/zhk/tihiy-zaton/kvartiry/1-komnatnye/').h1).toEqual({
       main: '1-комнатные квартиры и евродвушки',
-      rest: 'в ЖК «Тихий затон», Мытищи', // город в .rest (ревью r1 seo P1-1)
+      rest: 'в ЖК «Тихий затон»', // город — в title; H1 = имя фида YML (50 §50.10)
     });
     expect(at('/zhk/tihiy-zaton/planirovki/2e-44m/').h1).toEqual({
       main: 'Планировка 1-комнатной квартиры (евро-2) 43,8 м²',

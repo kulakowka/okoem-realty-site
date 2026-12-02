@@ -403,7 +403,8 @@ const t05: Builder = (c) => {
       `${f.h1} в ${Z(z)}: цены`,
       `${f.h1b} в ${Z(z)}: цены`,
     ],
-    { main: f.h1, rest: `в ${ZC(z)}` },
+    // город — только в title: H1 T05 = имя фида YML «{h1} в {Z}» (50 §50.10, feeds-assert); в H1 — после D (ревью r1 seo P1-1)
+    { main: f.h1, rest: `в ${Z(z)}` },
     reqZ(
       z,
       `${f.h1} в ${Z(z)} ${z.seo.place.text}: ${line}`,
