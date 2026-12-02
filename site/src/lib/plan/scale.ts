@@ -118,6 +118,24 @@ export const fullLevel = (g: PlanGeometry): ViewLevel => ({ g, cut: (g.outdoor ?
 export function planInlineRect(levels: readonly PlanGeometry[], fs: number): Rect {
   return levels.map((g) => inlineRect(viewLevel(g).g, fs)).reduce(union);
 }
+/**
+ * Габарит инлайна по центру чертежа (ревью сайта r1 desktop P2-19: размеры выключены по умолчанию, а место под них
+ * слева и снизу сдвигало план — поля 52 и 17 px на 1440): поле размеров повторяется с другой стороны — по каждой оси,
+ * насколько это не мельчит план в боксе 328 × 224 (кегль и раскладка подписей — те же); упёрлось — поле делится
+ */
+export function centerRect(r: Rect, core: Rect): Rect {
+  const [bw, bh] = [BOX.w - 2 * BOX.pad, BOX.h - 2 * BOX.pad];
+  const k = fit(r, bw, bh);
+  const axis = (a0: number, a1: number, c0: number, c1: number, max: number): [number, number] => {
+    const [lo, hi] = [c0 - a0, a1 - c1];
+    const room = Math.max(0, max - (a1 - a0)); // запас длины оси без потери масштаба
+    const add = Math.min(Math.abs(hi - lo), room);
+    return lo < hi ? [a0 - add, a1] : [a0, a1 + add];
+  };
+  const [x0, x1] = axis(r.x0, r.x1, core.x0, core.x1, bw / k);
+  const [y0, y1] = axis(r.y0, r.y1, core.y0, core.y1, bh / k);
+  return { x0, x1, y0, y1 };
+}
 /** Кегль подписей инлайн, мм плана: 12 px в боксе 328 × 224 по габариту лота (planInlineRect) */
 export function planFs(levels: readonly PlanGeometry[]): number {
   const [w, h] = [BOX.w - 2 * BOX.pad, BOX.h - 2 * BOX.pad];

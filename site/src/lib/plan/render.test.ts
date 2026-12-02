@@ -11,7 +11,7 @@ import { getCatalog, isUnit } from '../catalog/load.ts';
 import { rumb, SIDE_OFFSET } from '../catalog/status.ts';
 import { OUTDOOR_NAME } from './labels.ts';
 import { THUMB_SYMBOL, inlineFs, inlineLabels, mirrorGeometry, renderPlan, roseAngle, thumbSize } from './render.ts';
-import { BOX, fit, LABEL_PX, OUT_CUT, planRect, THUMB, viewLevel } from './scale.ts';
+import { BOX, centerRect, fit, LABEL_PX, OUT_CUT, planInlineRect, planRect, THUMB, viewLevel } from './scale.ts';
 import { bbox } from './geometry.ts';
 
 const ids = planIds();
@@ -240,5 +240,28 @@ describe('глифы подписей ⊂ подмножества Onest (30 §3
       for (const c of [...chars, ...'0123456789,мС'])
         expect(font.hasGlyphForCodePoint(c.codePointAt(0) as number), `${c} в ${path}`).toBe(true);
     }
+  });
+});
+
+describe('план по центру бокса (ревью сайта r1 desktop P2-19: поля 52 и 17 px — место под размеры слева)', () => {
+  it.each(planIds())('%s: поле размеров повторено с другой стороны, насколько бокс 328 × 224 позволяет без потери масштаба', (id) => {
+    const f = plan(id);
+    const fs = inlineFs(f.levels);
+    const [r, core] = [planInlineRect(f.levels, fs), planRect(f.levels)];
+    const c = centerRect(r, core);
+    const [bw, bh] = [BOX.w - 2 * BOX.pad, BOX.h - 2 * BOX.pad];
+    expect(fit(c, bw, bh)).toBeCloseTo(fit(r, bw, bh), 9); // кегль и раскладка подписей — те же
+    for (const [a0, a1, c0, c1, max] of [
+      [c.x0, c.x1, core.x0, core.x1, bw / fit(r, bw, bh)],
+      [c.y0, c.y1, core.y0, core.y1, bh / fit(r, bw, bh)],
+    ] as const) {
+      const [lo, hi] = [c0 - a0, a1 - c1];
+      // симметрично — или упёрлось в бокс
+      expect(Math.abs(lo - hi) < 1 || a1 - a0 >= max - 1, id).toBe(true);
+    }
+    const svg = renderPlan(f, { mode: 'inline' });
+    const [vx, , vw] = (svg.match(/viewBox="([^"]+)"/)?.[1] ?? '').split(' ').map(Number) as [number, number, number];
+    // L13 (T07 ТЗ 3е-72м): план 0 … 1180 мм·10, размеры слева 66 — справа тоже 66
+    if (id === 'L13') expect([vx, vx + vw]).toEqual([-66, 1246]);
   });
 });

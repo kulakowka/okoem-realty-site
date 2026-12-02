@@ -76,6 +76,16 @@ describe.each(levels)('подписи %s, уровень %i', (id, level) => {
     const ns = [...byRoom.values()].map((x) => [...x][0] as number).sort((a, z) => a - z);
     expect(ns).toEqual(ns.map((_, i) => i + 1));
   });
+  it('номер нужен хоть при одном k — он при всех, название — только в экспликации (ревью сайта r1 desktop P2-19)', () => {
+    const numbered = new Set(lab.markers.map((m) => m.room));
+    for (const room of numbered) {
+      const shown = lab.markers.filter((m) => m.room === room).reduce((a, m) => a | m.show, 0);
+      const named = lab.labels.filter((l) => l.room === room).reduce((a, l) => a | l.show, 0);
+      // подпись остаётся, только если круг на её ступенях не встал (её нет ни у одного плана)
+      expect(named, room).toBe(0);
+      expect(shown, room).toBe((1 << PLAN_K.length) - 1);
+    }
+  });
   it('выноска: круг в другом помещении (не лестница), вне дверей; точка линии — в своём', () => {
     const swings = swingRects(g);
     for (const m of lab.markers.filter((x) => x.lead)) {

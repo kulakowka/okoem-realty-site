@@ -23,6 +23,7 @@ import {
   outdoorSide,
   planFs,
   planInlineRect,
+  centerRect,
   planRect,
   viewLevel,
 } from './scale.ts';
@@ -714,7 +715,7 @@ function renderLevel(file: PlanFile, o: RenderOptions & { lean?: Lean }): string
   // inline: кегль, масштаб и viewBox — по габариту лота (все уровни), подписи — по уровню
   const fs = inlineFs(file.levels);
   const scale = LABEL_PX / fs;
-  const rect = mirrorRect(planInlineRect(file.levels, fs), g, !!o.mirrored);
+  const rect = mirrorRect(centerRect(planInlineRect(file.levels, fs), planRect(file.levels)), g, !!o.mirrored);
   const lean = o.lean ?? inlineLean(file, o.level, o.mirrored);
   const p = levelParts(g, { ...o, id, scale, fs, rect, levels: file.levels, lean });
   const title = o.title ?? 'План';

@@ -207,6 +207,11 @@
   .plan-m .plan-loc-lab {
     font-weight: 500;
   }
+  /* подписи мест и шоссе — с отбивкой фоном 3 px на сторону: линия и парк под строкой прерываются (ревью сайта r1
+     desktop P1-3: «Поликлиника», «Железнодорожная станция» T12 лежали на шоссе) */
+  :is(.plan-loc-lab, .plan-loc-names text) {
+    stroke-width: 6px;
+  }
   .plan-loc-zhk .plan-loc-lab {
     fill: var(--zhk-fg);
     font-weight: 600;

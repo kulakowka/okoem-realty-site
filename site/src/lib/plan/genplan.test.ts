@@ -33,6 +33,9 @@ import {
   ownShare,
   PIN_GAP,
   pinW,
+  PREVIEW_SIZE,
+  previewLayout,
+  previewView,
   WIDE_STEPS,
   type Marks,
 } from './genplan.ts';
@@ -43,7 +46,8 @@ import { fileURLToPath } from 'node:url';
 import { buildLocation, LOCATION_IDS } from './location-src.ts';
 import type { Placed } from './markers.ts';
 import {
-  FILE_BOX as LOC_FILE_BOX,
+  FILE_PIN as LOC_PIN,
+  FILE_STEPS as LOC_STEPS,
   locationAlt,
   locationFilePins,
   locationLayout,
@@ -291,7 +295,13 @@ describe.each(GENPLAN_IDS.map((zk) => [zk] as const))('рендер генпла
   it('файлы: только атрибуты, без ссылок; из текста — номера корпусов, «С» и «50 м»', () => {
     for (const r of genplanFileRefs().filter((x) => x.zk === zk)) {
       const file = genplanSvg(zk, { mode: 'file', ...(r.highlight ? { highlight: r.highlight } : {}) });
-      expect(file).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 1000 \d+" width="\d+" height="\d+">/);
+      // превью — корень без размеров (окно = бокс 4:3, метки в px; ревью сайта r1 desktop P1-4), файл корпуса — по viewBox
+      if (r.highlight)
+        expect(file).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 1000 \d+" width="\d+" height="\d+">/);
+      else
+        expect(file).toMatch(
+          /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" font-family="Arial, sans-serif" font-weight="600" text-anchor="middle"><svg viewBox="[-\d. ]+" preserveAspectRatio="none">/,
+        );
       expect(file).not.toMatch(/class=|style|<a |href|url\(/);
       for (const t of [...file.matchAll(/<text[^>]*>([^<]+)</g)].map((x) => x[1] as string)) expect(t).toMatch(/^(?:[КДТ]\d{1,2}|С|50 м)$/);
       expect(br(file)).toBeLessThanOrEqual(7 * 1024);
@@ -395,16 +405,39 @@ describe('локация (10 §10.24, 30 §30.14.3, D64)', () => {
     expect(svg).not.toMatch(/class=|style|<a |href|url\(/);
     expect(br(svg)).toBeLessThanOrEqual(8 * 1024);
     for (const t of [...svg.matchAll(/<text[^>]*>([^<]+)</g)].map((x) => x[1] as string)) expect(t).toMatch(/^(?:\d|С|\d+ км)$/);
-    // кегль номеров, «С» и «1 км» — ≥ 12 px в боксе 288 × 206 (B06 T03, портфель T01 на 320 px; ревью plans r1 P2-6)
-    const k = Math.min(LOC_FILE_BOX[0] / 1000, LOC_FILE_BOX[1] / 750);
+    // метки — в px при любой ширине бокса (ревью сайта r1 desktop P1-3: файл рос с боксом — пин 72 px на 1440): корень
+    // без размеров и viewBox, карта — вложенный <svg> 1000 × 750 без сохранения пропорций, линии — non-scaling-stroke
+    expect(svg).toMatch(
+      /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" font-family="Arial, sans-serif" font-weight="600" text-anchor="middle"><rect width="100%" height="100%" [^>]*\/><svg viewBox="0 0 1000 750" preserveAspectRatio="none">/,
+    );
+    const map = svg.slice(0, svg.indexOf('</svg>'));
+    for (const st of map.matchAll(/stroke-width="([\d.]+)"[^>]*>/g)) {
+      expect(st[0], id).toContain('vector-effect="non-scaling-stroke"');
+      expect(Number(st[1])).toBeLessThanOrEqual(2);
+    }
+    // кегль номеров, «С» и «1 км» — ≥ 12 px (ревью plans r1 P2-6), пин ЖК — 30, круг POI и офиса — 26 (≥ 22)
     const sizes = [...svg.matchAll(/font-size="([\d.]+)"/g)].map((x) => Number(x[1]));
     expect(sizes.length).toBeGreaterThanOrEqual(2);
-    for (const fs of sizes) expect(fs * k, id).toBeGreaterThanOrEqual(12);
-    // круг POI и офиса — Ø ≥ 22 px
-    for (const r of [...svg.matchAll(/<circle [^>]*r="([\d.]+)" fill="#(?:FFFFFF|33362F)" stroke="#33362F" stroke-width="2.5"/g)].map((x) =>
-      Number(x[1]),
-    ))
-      expect(2 * r * k, id).toBeGreaterThanOrEqual(22);
+    for (const fs of sizes) expect(fs, id).toBeGreaterThanOrEqual(12);
+    expect(2 * LOC_PIN.poi).toBeGreaterThanOrEqual(22);
+    for (const r of [...svg.matchAll(/<circle [^>]*r="([\d.]+)" fill="#(?:FFFFFF|33362F)" stroke="#33362F"/g)].map((x) => Number(x[1])))
+      expect(2 * r, id).toBe(2 * LOC_PIN.poi);
+    // пины и подписи не обрезаны краем бокса ни на одной ступени (ревью сайта r1 desktop P1-3: круг «3» срезан на T01)
+    for (const st of LOC_STEPS)
+      for (const q of locationFilePins(id)) {
+        const b = markBox(q, st);
+        expect(b.x0 >= -0.5 && b.y0 >= -0.5 && b.x1 <= 1000.5 && b.y1 <= 750.5, `${id} s=${st}`).toBe(true);
+      }
+    // пины — круги: центры не ближе суммы радиусов (габариты-квадраты могут касаться углами)
+    const fp = locationFilePins(id);
+    for (const st of LOC_STEPS)
+      fp.forEach((a, i) =>
+        fp.slice(i + 1).forEach((b) => {
+          const [pa, pb] = [markBox(a, st), markBox(b, st)];
+          const d = Math.hypot((pa.x0 + pa.x1 - pb.x0 - pb.x1) / 2, (pa.y0 + pa.y1 - pb.y0 - pb.y1) / 2);
+          expect(d + 0.5, `${id} s=${st}`).toBeGreaterThanOrEqual(((a.w + b.w) / 2) * st);
+        }),
+      );
   });
   it('офис продаж — один вид в инлайне и файле: ink-800 с иконкой chalk-0 (ревью plans r1 P2-7)', () => {
     const inline = locationSvg('vl', { mode: 'inline' });
@@ -570,27 +603,66 @@ describe('номера файлов генплана (ревью plans r1 P1-4, 
     expect(pins.every((b) => b.state !== 'sold' && b.state !== 'concept')).toBe(true);
     const texts = [...file.matchAll(/<text[^>]*>([^<]+)</g)].map((x) => x[1] as string).filter((t) => /^[КДТ]\d/.test(t));
     expect(texts.sort()).toEqual(pins.map((b) => b.short).sort());
-    for (const r of genplanFileRefs().filter((x) => x.zk === zk)) {
-      const hl = r.highlight ? m.buildings.find((b) => b.id === r.highlight) : undefined;
-      const { targets, placed, plain } = fileLayout(m, hl);
-      targets.forEach((b, i) => {
-        const p = placed[i]!;
-        const [cx, cy] = [p.at[0] + p.off[0], p.at[1] + p.off[1]];
-        const rad = Math.min(p.w, p.h) / 2;
-        const box = markBox(p, 1);
-        for (const o of m.buildings.filter((x) => x.id !== b.id)) {
-          const hit = plain ? polyInBox(o.poly, boxOfPts(o.poly), box) / (p.w * p.h) : discIn(cx, cy, rad, o.poly);
-          expect(hit, `${r.file}: ${b.short} на ${o.short}`).toBeLessThanOrEqual(0.1);
+    // файл корпуса — раскладка в единицах файла (одна ступень), превью — в px на ступенях бокса 288 … 800
+    const prev = previewLayout(m);
+    const sets = [
+      ...genplanFileRefs()
+        .filter((x) => x.zk === zk && x.highlight)
+        .map((r) => ({
+          file: r.file,
+          steps: [1],
+          ...fileLayout(
+            m,
+            m.buildings.find((b) => b.id === r.highlight),
+          ),
+        })),
+      { file: `genplan-${zk}`, ...prev },
+    ];
+    for (const r of sets)
+      r.targets.forEach((b, i) => {
+        const p = r.placed[i]!;
+        for (const st of r.steps) {
+          const box = markBox(p, st);
+          const [cx, cy] = [(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2];
+          const rad = (Math.min(p.w, p.h) / 2) * st;
+          for (const o of m.buildings.filter((x) => x.id !== b.id)) {
+            const hit = r.plain
+              ? polyInBox(o.poly, boxOfPts(o.poly), box) / ((box.x1 - box.x0) * (box.y1 - box.y0))
+              : discIn(cx, cy, rad, o.poly);
+            expect(hit, `${r.file}: ${b.short} на ${o.short} s=${st}`).toBeLessThanOrEqual(0.1);
+          }
+          const centered = !p.lead && p.off[0] === 0 && p.off[1] === 0;
+          if (!centered)
+            expect(polyInBox(b.poly, boxOfPts(b.poly), box) / polyArea(b.poly), `${r.file}: ${b.short} на своём`).toBeLessThanOrEqual(0.1);
         }
-        const centered = !p.lead && p.off[0] === 0 && p.off[1] === 0;
-        if (!centered)
-          expect(polyInBox(b.poly, boxOfPts(b.poly), box) / polyArea(b.poly), `${r.file}: ${b.short} на своём`).toBeLessThanOrEqual(0.1);
       });
-    }
   });
+  it.each(GENPLAN_IDS)(
+    '%s: превью — окно 4:3, номера в кадре и без наложений на всех ступенях (ревью сайта r1 desktop P1-4: «К6» срезан)',
+    (zk) => {
+      const m = genplanModel(zk);
+      const v = previewView(m.file);
+      expect((v.x1 - v.x0) / (v.y1 - v.y0)).toBeCloseTo(PREVIEW_SIZE.w / PREVIEW_SIZE.h, 2);
+      const lay = previewLayout(m);
+      // номера — без наложений между собой и на север, линейку и въезды
+      expect(collisions(lay.placed, lay.steps)).toEqual([]);
+      for (const st of lay.steps)
+        for (const p of lay.placed)
+          for (const q of lay.frame) expect(overlap(markBox(p, st), markBox(q, st)), `s=${st}`).toBeLessThanOrEqual(0.5);
+      for (const st of lay.steps)
+        for (const p of lay.placed) {
+          const b = markBox(p, st);
+          expect(b.x0 >= v.x0 - 0.5 && b.y0 >= v.y0 - 0.5 && b.x1 <= v.x1 + 0.5 && b.y1 <= v.y1 + 0.5, `s=${st}`).toBe(true);
+        }
+      // природа на краю данных продлена до края окна: ни одной вершины между краем данных и краем окна не теряется
+      const file = genplanSvg(zk, { mode: 'file' });
+      expect(file).toContain(`preserveAspectRatio="none"`);
+      expect(file).not.toMatch(/<circle[^>]* r="(?:[3-9]\d|\d{3})/); // пин — 28 px, не десятки единиц файла
+    },
+  );
   it('СГ: в превью 11 номеров без кругов (25 пинов закрывали план); в центре своего дома — не больше одного', () => {
     const m = genplanModel('sg');
-    const { targets, placed, plain } = fileLayout(m);
+    const { targets, placed, plain } = previewLayout(m);
     expect(targets).toHaveLength(11);
     expect(plain).toBe(true);
     expect(placed.filter((p) => !p.lead && p.off[0] === 0 && p.off[1] === 0).length).toBeLessThanOrEqual(1);
@@ -679,7 +751,7 @@ describe('локация: шоссе, ж/д и МКАД не режут подп
       }
       if (p.kind !== 'zhk')
         for (const st of PIN_STEPS) expect(hits(lines, markBox(lay.small[i]!, st)), `пин < 600 «${p.name}» s=${st}`).toBe(0);
-      if (p.kind !== 'zhk') expect(hits(lines, markBox(file[i]!, 1)), `файл: пин «${p.name}»`).toBe(0);
+      if (p.kind !== 'zhk') for (const st of LOC_STEPS) expect(hits(lines, markBox(file[i]!, st)), `файл: пин «${p.name}» s=${st}`).toBe(0);
     });
     expect(exempt).toBeLessThanOrEqual(8);
   });
@@ -769,12 +841,12 @@ describe('файлы генплана читаются в мобильных б�
     const [, , w, h] = (svg.match(/viewBox="([^"]+)"/)?.[1] ?? '').split(' ').map(Number) as [number, number, number, number];
     return (box: readonly [number, number]) => fs * Math.min(box[0] / w, box[1] / h);
   };
-  it.each(GENPLAN_IDS)('%s: номер, «С» и «50 м» ≥ 12 px — превью в 288 × 206, файл корпуса в 296 × 160', (zk) => {
+  it.each(GENPLAN_IDS)('%s: номер, «С» и «50 м» ≥ 12 px — превью в px при любой ширине, файл корпуса в 296 × 160', (zk) => {
     const f = readGenplan(zk)!;
     const prev = genplanSvg(zk, { mode: 'file' });
     const sizes = [...prev.matchAll(/font-size="([\d.]+)"/g)].map((x) => Number(x[1]));
     expect(sizes.length).toBeGreaterThan(2);
-    for (const fs of sizes) expect(pxOf(prev, fs)(FILE_BOX.preview)).toBeGreaterThanOrEqual(12);
+    for (const fs of sizes) expect(fs).toBeGreaterThanOrEqual(12);
     const ref = genplanFileRefs().find((r) => r.zk === zk && r.highlight);
     if (!ref) return;
     const one = genplanSvg(zk, { mode: 'file', highlight: ref.highlight as string });
@@ -812,3 +884,23 @@ function boxOfPts(p: readonly (readonly number[])[]) {
     y1: Math.max(...p.map((q) => q[1] as number)),
   };
 }
+
+describe('ТЗ: башни на мысу, как на рендерах (ревью сайта r1 desktop P1-4)', () => {
+  it('6 корпусов двумя рядами по 3, пятно — башня (стороны ≤ 1 : 1,5), вода — перед рядом у набережной и сбоку', () => {
+    const m = genplanModel('tz');
+    const side = (p: readonly XY[], i: number) =>
+      Math.hypot((p[(i + 1) % p.length] as XY)[0] - (p[i] as XY)[0], (p[(i + 1) % p.length] as XY)[1] - (p[i] as XY)[1]);
+    expect(m.buildings).toHaveLength(6);
+    for (const b of m.buildings) {
+      const [a, c] = [side(b.poly, 0), side(b.poly, 1)];
+      expect(Math.max(a, c) / Math.min(a, c), b.short).toBeLessThanOrEqual(1.5);
+    }
+    // ряды: К1–К3 у воды, К4–К6 — за двором (расстояние до воды больше)
+    const water = (readGenplan('tz')!.water ?? []) as XY[][];
+    const toWater = (b: (typeof m.buildings)[number]) =>
+      Math.min(...water.flatMap((w) => w.map((q) => Math.hypot(q[0] - centroid(b.poly)[0], q[1] - centroid(b.poly)[1]))));
+    const near = m.buildings.filter((b) => ['К1', 'К2', 'К3'].includes(b.short));
+    const far = m.buildings.filter((b) => ['К4', 'К5', 'К6'].includes(b.short));
+    expect(Math.max(...near.map(toWater))).toBeLessThan(Math.min(...far.map(toWater)));
+  });
+});

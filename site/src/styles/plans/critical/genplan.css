@@ -11,6 +11,7 @@
 @layer components {
   .plan-gp-bg {
     fill: var(--chalk-50);
+    pointer-events: none;
   }
   .plan-gp-green {
     fill: var(--moss-100);
@@ -166,6 +167,15 @@
     fill: none;
     stroke: none;
   }
+  /* зона тапа корпуса — контур с полем 6 px (невидимый штрих копии контура): узкий корпус и край у тени ловят палец, а
+     не фон (ревью сайта r1 functional P2-11: < 600 работали только пины 28). Поле — меньше половины наименьшего зазора
+     между корпусами (СГ на 320 — 10,7 px), чужую заливку не накрывает; у домов ТХ (стык к стыку) поля нет. Попадание
+     non-scaling-stroke не учитывает (Chrome) — ширина в единицах карты: 12 px × --map-s */
+  .plan-gp-f:has(+ .plan-gp-b) {
+    stroke-width: calc(var(--map-s) * 12px);
+    vector-effect: none;
+    pointer-events: stroke;
+  }
   /* подсветка: фокус, is-active (список, lot) и hover — только мышью (30 §30.6; ревью plans r2 P2-2: на телефоне
      после тапа и возврата корпус залипал подсвеченным) */
   .plan-gp-a:is(:focus-visible, .is-active) :is(.plan-gp-b, .plan-gp-u) {
@@ -199,6 +209,7 @@
   .plan-gp-a:focus-visible .plan-gp-f {
     stroke: var(--ink-900);
     stroke-width: 8px;
+    vector-effect: non-scaling-stroke;
   }
   .plan-gp-a:focus-visible :is(.plan-gp-b, .plan-gp-u) {
     stroke: var(--chalk-0);

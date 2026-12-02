@@ -3,7 +3,8 @@
 //            ≥ 600 — подписи POI, ЖК и шоссе; ЖК — пин --zhk-tint с рамкой --zhk-fg; POI — круг chalk-0 с иконкой
 //            группы «Место»; role="img" + <title>, HTML-список рядом — у страницы;
 //   file   — /plans/lokaciya-{zk|portfolio}.svg для <img>: только атрибуты; из текста — номера пинов ЖК портфеля
-//            (порядок — locationPins) и масштаб; иконки POI — путями.
+//            (порядок — locationPins) и масштаб; иконки POI — путями. Корень без размеров: карта — вложенный <svg>
+//            1000 × 750 (preserveAspectRatio="none"), пины и подписи — в px при любой ширине бокса (renderFile).
 // МКАД — дуга 2 ink-800, шоссе 1,5 ink-800, ж/д — пунктир 1,5 stone-600, вода sky-100, лес moss-100.
 import type { LocationFile, Poi, ProjectId } from '../../types/catalog.ts';
 import { getCatalog, type Catalog } from '../catalog/load.ts';
@@ -236,6 +237,12 @@ const unitV = (x: number, y: number): XY => {
 const DIRS: readonly XY[] = [[1, 0], [-1, 0], [0, 1], [0, -1], unitV(1, -1), unitV(-1, -1), unitV(1, 1), unitV(-1, 1)];
 
 const radius = (p: LocationPin, k: { zhk: number; poi: number }) => (p.kind === 'zhk' ? k.zhk : k.poi);
+/** Кольца выносок: номер кольца и надбавка цены; у файла — ещё третье (раскладка на 8 ступенях бокса 288 … 800) */
+const RINGS = [
+  [1, 0],
+  [2, 6],
+] as const;
+const FILE_RINGS = [...RINGS, [3, 12]] as const;
 /**
  * Пины (ревью plans r1 P1-6): ЖК — на месте и поверх всех; POI и офис — на месте или, если сталкиваются, на выноске по
  * одному из 8 направлений (два кольца). Единицы офсета — px инлайна или единицы файла (steps [1])
@@ -246,6 +253,7 @@ function pinSpecs(
   lead: number,
   lines: readonly XY[][],
   room?: (p: LocationPin, c: Cand) => number,
+  rings: readonly (readonly [number, number])[] = RINGS,
 ): MarkSpec[] {
   const order = [...pins.keys()].sort(
     (a, z) => Number((pins[z] as LocationPin).kind === 'zhk') - Number((pins[a] as LocationPin).kind === 'zhk'),
@@ -255,10 +263,7 @@ function pinSpecs(
     const r = radius(p, k);
     const cands: Cand[] = [{ at: p.xy, off: [0, 0], cost: 0 }];
     if (p.kind !== 'zhk')
-      for (const [ring, extra] of [
-        [1, 0],
-        [2, 6],
-      ] as const)
+      for (const [ring, extra] of rings)
         for (const [j, d] of DIRS.entries()) {
           const dist = k.zhk + r + 2 + (ring - 1) * (2 * r + 4) + lead * 0.3;
           cands.push({
@@ -585,73 +590,111 @@ function pointOn(path: readonly XY[], f: number, box: Box): XY {
   return (vis[0] as XY) ?? [0, 0];
 }
 
+/**
+ * Файл: корень без размеров и viewBox — окно картинки равно боксу <img>; карта — вложенный <svg viewBox="0 0 1000 750"
+ * preserveAspectRatio="none"> (бокс ≈ 4:3, у T01 с полем — до 1,4: растяжение ≤ 5 %, пины на местах), линии —
+ * non-scaling-stroke; пины, номера, север и подпись линейки — вложенные <svg x y> в % бокса с содержимым в px. При
+ * любой ширине пин ЖК 30, POI и офис 26, номер 14, линии 1–2 px (ревью сайта r1 desktop P1-3: файл 1000 × 750 в боксе
+ * 288 рос в 2,5 раза — пин 72 px, линейка «10 км» 31 px на 1440)
+ */
 function renderFile(id: LocationId, cat: Catalog): string {
   const f = need(id);
   const pins = locationPins(id, cat);
   const c = color;
   const ink = c('ink-800');
-  const halo = ` stroke="${c('chalk-50')}" stroke-width="${FILE.halo}" stroke-linejoin="round" paint-order="stroke"`; // поверх дорог и ж/д
-  const p: string[] = [`<rect width="1000" height="750" fill="${c('chalk-50')}"/>`];
-  if (f.forest?.length) p.push(`<path d="${natureD(f.forest as XY[][])}" fill="${c('moss-100')}"/>`);
+  const ns = ' vector-effect="non-scaling-stroke"';
+  const map: string[] = [];
+  if (f.forest?.length) map.push(`<path d="${natureD(f.forest as XY[][])}" fill="${c('moss-100')}"/>`);
   if (f.water?.length)
-    p.push(`<path d="${natureD(f.water as XY[][])}" fill="${c('sky-100')}" stroke="${c('water-300')}" stroke-width="1.5"/>`);
+    map.push(`<path d="${natureD(f.water as XY[][])}" fill="${c('sky-100')}" stroke="${c('water-300')}" stroke-width="1"${ns}/>`);
   if (f.rail?.length)
-    p.push(
-      `<path d="${f.rail.map((r) => lineD(r as XY[])).join('')}" fill="none" stroke="${c('stone-600')}" stroke-width="${FILE.rail}" stroke-dasharray="10 7"/>`,
+    map.push(
+      `<path d="${f.rail.map((r) => lineD(r as XY[])).join('')}" fill="none" stroke="${c('stone-600')}" stroke-width="1.5" stroke-dasharray="6 4"${ns}/>`,
     );
   if (f.highways.length)
-    p.push(
-      `<path d="${f.highways.map((h) => lineD(h.path as XY[])).join('')}" fill="none" stroke="${ink}" stroke-width="${FILE.line}" stroke-linecap="round" stroke-linejoin="round"/>`,
+    map.push(
+      `<path d="${f.highways.map((h) => lineD(h.path as XY[])).join('')}" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"${ns}/>`,
     );
-  if (f.mkad.length) p.push(`<path d="${smoothD(f.mkad as XY[])}" fill="none" stroke="${ink}" stroke-width="${FILE.mkad}"/>`);
-  // пины — раскладка на одной ступени в единицах файла (ЖК — на месте, POI — с выноской при столкновении)
+  if (f.mkad.length) map.push(`<path d="${smoothD(f.mkad as XY[])}" fill="none" stroke="${ink}" stroke-width="2"${ns}/>`);
+  // линейка: отрезок — в единицах карты (длина в масштабе), штрихи и подпись 12 stone-700 — в px
   const sc = scaleOf(id);
   const len = n1(kmUnits(id, sc.km));
   const fr = mapFrame(id, 0, 1000, 1, true);
-  const [bx, by, nx, ny] = [fr.bar.x0, fr.bar.y, fr.north.x, fr.north.dy];
+  const [bx, by] = [n1(fr.bar.x0), fr.bar.y];
+  const stone = c('stone-700');
+  map.push(`<path d="M${bx} ${by}h${len}" stroke="${stone}" stroke-width="1"${ns}/>`);
+  const marks: string[] = [];
   const placed = locationFilePins(id, cat);
   const pinFile = (pin: LocationPin, i: number) => {
     const pl = placed[i] as Placed;
-    const [x, y] = [pl.at[0] + pl.off[0], pl.at[1] + pl.off[1]];
+    const [x, y] = pl.off.map(n1) as [number, number];
     const lead = pl.lead
-      ? `<path d="M${n1(pl.at[0])} ${n1(pl.at[1])}l${n1(pl.lead[0])} ${n1(pl.lead[1])}" stroke="${ink}" stroke-width="2"/>` +
-        `<circle cx="${n1(pl.at[0])}" cy="${n1(pl.at[1])}" r="6" fill="${ink}"/>`
+      ? `<path d="M0 0L${n1(pl.lead[0])} ${n1(pl.lead[1])}" stroke="${ink}" stroke-width="1"/><circle r="2.5" fill="${ink}"/>`
       : '';
     if (pin.kind === 'zhk' && pin.zhk) {
       const [tint, fg] = zhkColors(pin.zhk);
-      return (
-        lead +
-        `<circle cx="${n1(x)}" cy="${n1(y)}" r="${FILE.zhk}" fill="${tint}" stroke="${fg}" stroke-width="5"/>` +
-        (pin.n
-          ? `<text x="${n1(x)}" y="${n1(y + FILE.fs * 0.36)}" font-family="Arial, sans-serif" font-weight="600" font-size="${FILE.fs}" fill="${fg}" text-anchor="middle">${pin.n}</text>`
-          : `<circle cx="${n1(x)}" cy="${n1(y)}" r="11" fill="${fg}"/>`)
+      const inner = pin.n
+        ? `<text x="${x}" y="${n1(y + FILE_PIN.fs * 0.36)}" font-size="${FILE_PIN.fs}" fill="${fg}">${pin.n}</text>`
+        : `<circle cx="${x}" cy="${y}" r="5" fill="${fg}"/>`;
+      return pinAt(
+        pl.at,
+        `${lead}<circle cx="${x}" cy="${y}" r="${FILE_PIN.zhk}" fill="${tint}" stroke="${fg}" stroke-width="2"/>${inner}`,
       );
     }
-    const icon = pin.kind === 'office' ? 'map-pin' : POI_ICON[pin.kind as Poi['kind']];
     const office = pin.kind === 'office';
-    return (
+    const icon = office ? 'map-pin' : POI_ICON[pin.kind as Poi['kind']];
+    const k = FILE_PIN.icon / 24;
+    return pinAt(
+      pl.at,
       lead +
-      `<circle cx="${n1(x)}" cy="${n1(y)}" r="${FILE.poi}" fill="${c(office ? 'ink-800' : 'chalk-0')}" stroke="${ink}" stroke-width="2.5"/>` +
-      `<path transform="translate(${n1(x - FILE.icon / 2)} ${n1(y - FILE.icon / 2)}) scale(${n1(FILE.icon / 24)})" d="${iconD(icon)}" fill="none" stroke="${c(office ? 'chalk-0' : 'ink-800')}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`
+        `<circle cx="${x}" cy="${y}" r="${FILE_PIN.poi}" fill="${c(office ? 'ink-800' : 'chalk-0')}" stroke="${ink}" stroke-width="1"/>` +
+        `<path transform="translate(${n1(x - FILE_PIN.icon / 2)} ${n1(y - FILE_PIN.icon / 2)}) scale(${n1(k * 1000) / 1000})" d="${iconD(icon)}" fill="none" stroke="${c(office ? 'chalk-0' : 'ink-800')}" stroke-width="${n1(1.5 / k)}" stroke-linecap="round" stroke-linejoin="round"/>`,
     );
   };
-  pins.forEach((pin, i) => pin.kind !== 'zhk' && p.push(pinFile(pin, i)));
-  pins.forEach((pin, i) => pin.kind === 'zhk' && p.push(pinFile(pin, i)));
-  const text = (x: number, y: number, s: string) =>
-    `<text x="${n1(x)}" y="${n1(y)}" font-family="Arial, sans-serif" font-weight="600" font-size="${FILE.fs}" fill="${ink}" text-anchor="middle"${halo}>${s}</text>`;
-  p.push(
-    `<path d="M${n1(bx)} ${by - 18}V${by}H${n1(bx + len)}V${by - 18}" fill="none" stroke="${ink}" stroke-width="4"/>` +
-      text(bx + len / 2, by - 28, sc.label),
+  pins.forEach((pin, i) => pin.kind !== 'zhk' && marks.push(pinFile(pin, i)));
+  pins.forEach((pin, i) => pin.kind === 'zhk' && marks.push(pinFile(pin, i)));
+  const halo = ` stroke="${c('chalk-50')}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`;
+  marks.push(
+    pinAt([bx, by], `<path d="M0.5 0V-5" stroke="${stone}"/>`),
+    pinAt([bx + len, by], `<path d="M-0.5 0V-5" stroke="${stone}"/>`),
+    pinAt([bx + len / 2, by], `<text y="-7" font-size="${FILE_PIN.small}" font-weight="400" fill="${stone}"${halo}>${sc.label}</text>`),
   );
-  p.push(
-    `<path d="M${nx} ${24 + ny}L${nx + 16} ${82 + ny}L${nx} ${72 + ny}L${nx - 16} ${82 + ny}Z" fill="${ink}"/>` + text(nx, 124 + ny, 'С'),
+  // север: стрелка 12 × 16 и «С» 12 под ней
+  marks.push(
+    pinAt(
+      [fr.north.x, NORTH_Y + fr.north.dy],
+      `<path d="M0 0L6 16L0 12L-6 16Z" fill="${ink}"/><text y="31" font-size="${FILE_PIN.small}" fill="${ink}"${halo}>С</text>`,
+    ),
   );
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="${LOCATION_SIZE.w}" height="${LOCATION_SIZE.h}">${p.join('')}</svg>`;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" font-family="Arial, sans-serif" font-weight="600" text-anchor="middle">` +
+    `<rect width="100%" height="100%" fill="${c('chalk-50')}"/><svg viewBox="0 0 1000 750" preserveAspectRatio="none">${map.join('')}</svg>` +
+    `${marks.join('')}</svg>`
+  );
 }
 
+/** Верх стрелки севера в файле, единицы: блок mapFrame — 20 … 128 при кегле файла */
+const NORTH_Y = 24;
+/** Метка файла: вложенный <svg> в точке карты (% бокса), содержимое — в px от неё */
+const pinAt = ([x, y]: XY, inner: string) => `<svg x="${n2(x / 10)}%" y="${n2(y / 7.5)}%" overflow="visible">${inner}</svg>`;
+const n2 = (v: number) => Math.round(v * 100) / 100;
+
 /**
- * Пины файла — раскладка на одной ступени в единицах файла: ЖК — на месте, POI — с выноской при столкновении и мимо
- * шоссе и ж/д (ревью plans r3 P1-1); север и линейка — препятствия
+ * Пины и метки файла, px (ревью сайта r1 desktop P1-3): ЖК — круг 30 с номером 14 (портфель) или точкой, POI и офис —
+ * 26 с иконкой 16, подписи линейки и «С» — 12
+ */
+export const FILE_PIN = { zhk: 15, poi: 13, icon: 16, fs: 14, small: 12 } as const;
+/**
+ * Ступени раскладки файла, единиц карты на px: боксы шириной 288 … 800 (T01 на 320 — 288 × 206, T03 B06 на 1440 — 755 ×
+ * 566), высота — как у T01 с полем 20 (3/4 · (ширина + 40) − 40, по худшей из сторон)
+ */
+export const FILE_STEPS: readonly number[] = [288, 328, 360, 420, 480, 600, 700, 800].map((w) =>
+  n2(Math.max(1000 / w, 750 / ((w + 40) * 0.75 - 40))),
+);
+
+/**
+ * Пины файла — раскладка в px на ступенях FILE_STEPS: ЖК — на месте, POI и офис — на месте или с выноской при
+ * столкновении и мимо шоссе и ж/д (ревью plans r3 P1-1); север, линейка и края кадра — препятствия
  */
 export function locationFilePins(id: LocationId, cat: Catalog = getCatalog()): Placed[] {
   const f = need(id);
@@ -659,11 +702,13 @@ export function locationFilePins(id: LocationId, cat: Catalog = getCatalog()): P
   const len = n1(kmUnits(id, scaleOf(id).km));
   const fr = mapFrame(id, 0, 1000, 1, true);
   const frame: Placed[] = [
-    { at: [fr.north.x, 75 + fr.north.dy], off: [0, 0], w: 60, h: 130 },
-    { at: [fr.bar.x0 + len / 2, fr.bar.y - 22], off: [0, 0], w: len + 20, h: 70 },
+    { at: [fr.north.x, NORTH_Y + fr.north.dy], off: [0, 16], w: 20, h: 36 },
+    { at: [fr.bar.x0 + len / 2, fr.bar.y], off: [0, -11], w: 40, h: 18 },
+    { at: [fr.bar.x0, fr.bar.y], off: [0, -2], w: 6, h: 8 },
+    { at: [fr.bar.x0 + len, fr.bar.y], off: [0, -2], w: 6, h: 8 },
   ];
-  const specs = pinSpecs(pins, { zhk: FILE.zhk, poi: FILE.poi }, 0, roadLines(f));
-  return unorder(pins, layoutMarks(specs, [1], { x0: 0, y0: 0, x1: 1000, y1: 750 }, frame));
+  const specs = pinSpecs(pins, { zhk: FILE_PIN.zhk, poi: FILE_PIN.poi }, 0, roadLines(f), undefined, FILE_RINGS);
+  return unorder(pins, layoutMarks(specs, FILE_STEPS, { x0: 0, y0: 0, x1: 1000, y1: 750 }, frame));
 }
 
 /** Натуральный размер файла локации для <img width height>: бокс 4:3 */

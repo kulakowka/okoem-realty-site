@@ -314,6 +314,23 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
       }
     });
     const n = els.some((e) => e.kind !== 'label') ? ++count : 0;
+    // номер нужен хоть на одной ступени — он на всех: ступени подписи отходят кругу в помещении (ревью сайта r1 desktop
+    // P2-19: «1 Санузел» в экспликации, а на плане 1440 — название без номера). Круг прежнего места — с меньшим k влезает
+    // и подавно (подпись идёт после кругов: меньше k — места больше); его нет (выноска) — новое место круга; не встал —
+    // выноска и прочие варианты тесных помещений
+    if (n) {
+      const mark = els.find((e) => e.kind === 'marker');
+      for (const el of els) {
+        if (el.kind !== 'label') continue;
+        const k = PLAN_K[Math.log2(el.show & -el.show)] as number;
+        const at = mark ? null : markAt(k);
+        if (mark) mark.show |= el.show;
+        else if (at) els.push({ kind: 'marker', at, show: el.show });
+        // круг в помещении не встал (узкий коридор) — номер на выноске или малым кругом, как у тесных
+        else els.push({ kind: 'lead', show: el.show });
+        el.show = 0;
+      }
+    }
     const circle = (at: [number, number], show: Show): Marker => ({
       room: room.id,
       n,
@@ -330,6 +347,7 @@ export function layoutLabels(g: PlanGeometry, o: LabelOptions): LabelLayout {
         continue;
       }
       if (el.kind === 'label') {
+        if (!el.show) continue;
         const l = toLabel(room, el.p, el.show);
         // место без мебели: тот же блок, только двери — если мебель увела подпись заметно (FREE_MIN)
         const [w, h] = extent(el.p.f).map((v) => (v + 2 * pad) * el.p.k) as [number, number];
