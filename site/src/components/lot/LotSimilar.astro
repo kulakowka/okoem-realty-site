@@ -42,9 +42,10 @@ const more = thHref
       ))}
     </ul>
     <div class="lot-legal">
-      {[...new Set([zhk.id, ...lots.map((v) => v.zhk.id)])].map((z) => (
-        <Disclaimer kind="zhk" zhk={z} />
-      ))}
+      {[...new Set([zhk.id, ...lots.map((v) => v.zhk.id)])].map((z) => {
+        const queues = [...new Set(lots.filter((v) => v.zhk.id === z).map((v) => v.queue.id))];
+        return <Disclaimer kind="zhk" {...(queues.length ? { queues } : { zhk: z })} />;
+      })}
       <Disclaimer kind="price" variant="short" />
     </div>
   </div>

@@ -11,11 +11,10 @@ import { tp } from '~/lib/typograf';
 
 interface Props {
   addons: NonNullable<LotPage['addons']>;
-  zhk: LotPage['zhk']['id'];
   queue: string;
   class?: string;
 }
-const { addons, zhk, queue, class: cls } = Astro.props;
+const { addons, queue, class: cls } = Astro.props;
 const { parking: p, storage: s } = addons;
 const range = (a?: number, b?: number) => (a === undefined ? '' : b === undefined || a === b ? rub(a) : `${formatNumber(a)}–${rub(b)}`);
 const href = ifPublished(url.parking());
@@ -71,7 +70,7 @@ const href = ifPublished(url.parking());
       </a>
     )}
     <div class="lot-legal">
-      <Disclaimer kind="zhk" zhk={zhk} queue={queue} />
+      <Disclaimer kind="zhk" queue={queue} />
       <Disclaimer kind="price" variant="short" />
     </div>
   </div>

@@ -95,7 +95,7 @@ const hidden = lots.length - cut;
       )}
     </div>
     <div class="lot-legal">
-      <Disclaimer kind="zhk" zhk={zhk} queue={queues.length === 1 ? queues[0] : undefined} />
+      <Disclaimer kind="zhk" {...(queues.length ? { queues } : { zhk })} />
       <Disclaimer kind="price" variant="short" />
     </div>
   </div>

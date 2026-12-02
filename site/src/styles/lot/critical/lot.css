@@ -251,11 +251,12 @@
     margin: 0;
     font: 400 0.875rem/1.25rem var(--font-sans);
   }
+  /* строка 14/20 + поля шкалы 8 (было 10 вне шкалы): −4 px × 13–15 строк — длина T08 на 360 ≤ 11 000 (D131) */
   .lot-specs__row {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: var(--space-3);
-    padding-block: 10px;
+    padding-block: var(--space-2);
     border-block-end: 1px solid var(--chalk-300);
   }
   .lot-specs dt {
