@@ -83,7 +83,9 @@ const bg = (b: Block) => surfaceClass(at(b));
       </span>
     </span>
   </p>
-  <section class="lot-top container" slot="hero">
+  {/* hero — <article>: снимок ♡ (acts.ts core, snap → closest('article, [popover], main')) берёт цену и планировку
+       {zhk}-{slug} из hero (крошки T07), а не из карточек B20 других планировок ниже (ревью r1: fav.spec fp tz-3e-68m) */}
+  <article class="lot-top container" slot="hero">
     <Breadcrumbs items={crumbs(lot.url)} />
     <div class="lot-top__grid">
       <header class="lot-top__head">
@@ -248,7 +250,7 @@ const bg = (b: Block) => surfaceClass(at(b));
         <LotSpecs m={m} />
       </div>
     </div>
-  </section>
+  </article>
 
   <link rel="stylesheet" href={catalogCss} />
   <link rel="stylesheet" href={lotCss} />

@@ -81,9 +81,13 @@
     inset-inline-end: var(--space-1);
     display: flex;
   }
-  /* низкое окно (640 × 360, 740 × 360): план 64 на три строки, CTA справа от цены, Dz — правее плана: всё в 40svh (144 px
-     на 360; Dz во всю ширину под планом уходил за край — ревью r1 mobile P2-9) */
+  /* низкое окно (640 × 360, 740 × 360): шире (до 720), план 64 на три строки, CTA справа от цены, Dz одной строкой правее
+     плана — всё в 40svh (142 px на 360: было 164, Dz уходил за край — ревью r1 mobile P2-9; у брони + строка статуса —
+     прокрутка превью) */
   @media (max-height: 30em) {
+    .cell-preview {
+      max-inline-size: 45rem;
+    }
     .cell-preview:popover-open {
       grid-template-columns: 64px minmax(0, 1fr) auto;
     }
@@ -92,6 +96,7 @@
     }
     .cell-preview [data-disclaimer] {
       grid-column: 2 / -1;
+      margin: 0;
     }
     .cell-preview__plan {
       inline-size: 64px;

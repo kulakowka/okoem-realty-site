@@ -739,20 +739,21 @@
       padding-block-end: var(--space-1);
     }
   }
-  /* низкое окно: кнопки масштаба — плавающими над холстом, холст — на всю высоту под заголовком */
+  /* низкое окно: кнопки масштаба — плавающим столбцом у правого края (строкой закрывали план — ревью r1 mobile P2-10, письмо
+     core), холст — на всю высоту под заголовком; легенда — левее столбца */
   @media (max-height: 30em) {
     .viewer__tools {
       position: absolute;
       inset: auto var(--space-2) var(--space-2) auto;
+      flex-direction: column;
       padding: 0;
       border: 0;
     }
     .viewer__out {
       display: none;
     }
-    /* справа — плавающие [−] [+] [Сброс] */
     .viewer__lg {
-      padding-inline-end: 13rem;
+      padding-inline-end: 6.5rem;
     }
   }
   /* тумблеры — чипы кита (.chip: 44, капсула, иконка 16), как «Мебель», «Размеры» на странице; включён — pine-50 + рамка
