@@ -483,6 +483,7 @@
   }
   .flt-found__n {
     display: inline-block;
+    font-variant-numeric: tabular-nums;
   }
   /* заход с ?: число SSR не совпадает с выдачей — до рендера его не показываем */
   html.q .flt-found__n {
@@ -569,11 +570,14 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    .flt-found__n {
-      min-inline-size: 0;
-    }
+    /* число и сортировка — постоянной ширины: заход с «?» меняет «625 → 110» и «По проектам → Сначала дешевле»
+       (functional P2-2), а ряд прижат вправо — без места под них текст и select сдвигались (CLS T15q 0,004);
+       11rem — «Сначала дешевле» 14 px с полями */
     .flt-head .flt-sort {
       max-inline-size: 14rem;
+    }
+    .flt-sort__sel {
+      min-inline-size: 11rem;
     }
     .flt-bar__row {
       margin-inline-end: calc(19rem - 8px);
