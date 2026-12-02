@@ -556,6 +556,18 @@ export function recipeOf(src: string): Recipe {
   return r && isRecipe(r) ? r : 'd0';
 }
 
+/**
+ * Двойники кропов в `.cache/media-crops/`: файл не из манифеста с тем же h8, что у кропа манифеста, — те же байты под
+ * прежним именем (мастер переехал: `G-COM` из `obshchee/` в `tihiy-zaton/`, ревью сайта r1). Rollup склеивает одинаковые
+ * ассеты под первым именем, и в dist уходит имя вне манифеста (`[iptc-manifest]`); `--crops` их удаляет
+ */
+export function cropTwins(files: readonly string[], used: readonly string[]): string[] {
+  const h8 = (f: string) => /\.([0-9a-f]{8})\.jpg$/.exec(f)?.[1];
+  const names = new Set(used.map((u) => u.split('/').pop()));
+  const hashes = new Set(used.map(h8).filter(Boolean));
+  return files.filter((f) => !names.has(f) && hashes.has(h8(f)));
+}
+
 /** Бокс кропа `{id}~{suffix}` по записям манифеста: сдвиг из имени или бокс по фокусу мастера */
 export function boxOfRecord(master: Pick<SiteRecord, 'w' | 'h' | 'focus'>, suffix: Suffix, crop: Pick<SiteRecord, 'w' | 'h' | 'src'>): Box {
   const o = originOf(crop.src);

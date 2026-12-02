@@ -1,48 +1,48 @@
 {
   "G-COM": {
     "ai": true,
-    "alt": "ИИ-визуализация: коммерческое помещение на первом этаже жилого дома",
+    "alt": "ИИ-визуализация: витрины коммерческих помещений на первом этаже, ЖК «Тихий затон»",
     "caption": null,
     "dominant": "#d8c8b8",
     "focus": [0.45, 0.5],
     "h": 1696,
     "horizonY": null,
-    "kind": "gen",
+    "kind": "det",
     "placeholder": false,
     "sha256": "c1d8752218e537ee969282996993e352e979565867402ff38b1bf1517239e5c1",
-    "src": "src/assets/media/obshchee/okoem-kommercheskoe-pomeshchenie.jpg",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-kommercheskoe-pomeshchenie.jpg",
     "w": 2528,
-    "zhk": null
+    "zhk": "tz"
   },
   "G-COM~3x2": {
     "ai": true,
-    "alt": "ИИ-визуализация: коммерческое помещение на первом этаже жилого дома",
+    "alt": "ИИ-визуализация: витрины коммерческих помещений на первом этаже, ЖК «Тихий затон»",
     "caption": null,
     "dominant": "#d8c8b8",
     "focus": [0.45, 0.5],
     "h": 1696,
     "horizonY": null,
-    "kind": "gen",
+    "kind": "det",
     "placeholder": false,
     "sha256": "c1d8752218e537ee969282996993e352e979565867402ff38b1bf1517239e5c1",
-    "src": "src/assets/media/obshchee/okoem-kommercheskoe-pomeshchenie.jpg",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-kommercheskoe-pomeshchenie.jpg",
     "w": 2528,
-    "zhk": null
+    "zhk": "tz"
   },
   "G-COM~4x5": {
     "ai": true,
-    "alt": "ИИ-визуализация: коммерческое помещение на первом этаже жилого дома",
+    "alt": "ИИ-визуализация: витрины коммерческих помещений на первом этаже, ЖК «Тихий затон»",
     "caption": null,
     "dominant": "#d8c8b8",
     "focus": [0.5, 0.5],
     "h": 1696,
     "horizonY": null,
-    "kind": "gen",
+    "kind": "det",
     "placeholder": false,
     "sha256": "c1d8752218e537ee969282996993e352e979565867402ff38b1bf1517239e5c1",
-    "src": ".cache/media-crops/okoem-kommercheskoe-pomeshchenie-4x5.d61127e0.jpg",
+    "src": ".cache/media-crops/tihiy-zaton-kommercheskoe-pomeshchenie-4x5.d61127e0.jpg",
     "w": 1357,
-    "zhk": null
+    "zhk": "tz"
   },
   "G-KEYS": {
     "ai": true,

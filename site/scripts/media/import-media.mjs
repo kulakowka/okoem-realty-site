@@ -10,7 +10,7 @@
 // Исходники — media/raw/ корня main (вне git): OKOEM_ROOT, иначе своя media/raw, иначе по git common dir.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import prettier from 'prettier';
@@ -25,6 +25,7 @@ import {
   CROP_JPEG,
   CROP_LADDER,
   cropPlan,
+  cropTwins,
   cropsOf,
   DENOISE,
   frameOf,
@@ -53,8 +54,9 @@ const SHOTLIST = join(REPO, 'docs/spec/media-shotlist.json');
 const PROJECTS = join(SITE, 'src/data/projects.yaml');
 export const OUT = join(SITE, 'src/data/media-manifest.json');
 /**
- * Пары видов «тот же вид» из паспорта (`sameAs`, ревью r1 10.11 P2-6): канон §7.3 А5 — 13 полей, поэтому не в манифесте,
- * а рядом — для ленты и T13 complex (одна плита на пару)
+ * Плиты видов галереи из паспорта (`sameAs`): вид → плита его стороны. Было — пары «тот же вид» (ревью r1 10.11 P2-6), с
+ * ревью сайта r1 (02.12, desktop P2-23) — одна плита на сторону: прочие полосы стороны в T13 и ленте не стоят (у лота — все
+ * полосы, вкладка «Вид»). Канон §7.3 А5 — 13 полей, поэтому не в манифесте, а рядом — для T13 и ленты complex, счётчика core
  */
 export const SAME_AS = join(SITE, 'src/assets/media/same-as.json');
 const IMPORT_LOG = join(REPO, 'media/import-log.json');
@@ -113,15 +115,28 @@ export async function serialize(m) {
   return prettier.format(JSON.stringify(sortManifest(m), null, 2), { ...opts, plugins: [], parser: 'json' });
 }
 
-/** same-as.json из паспортов: {id: id пары}, ключи по алфавиту; ошибки — пара не вид того же ЖК или цепочка */
+/** Сторона вида по id (`tz-VIEW-water-low` → `water`) */
+const sideOf = (id) => /-VIEW-([a-z]+)-[a-z]+$/.exec(id)?.[1] ?? null;
+
+/** same-as.json из паспортов: {id: id плиты}, ключи по алфавиту; ошибки — плита не вид той же стороны того же ЖК или цепочка */
 export async function sameAsOf(fact) {
   const by = new Map(fact.frames.map((f) => [f.id, f]));
   const pairs = fact.frames.filter((f) => f.sameAs && f.status === 'approved').sort(byId);
   const errors = [];
   for (const f of pairs) {
     const to = by.get(f.sameAs);
-    if (!to || to.status !== 'approved' || to.kind !== 'view' || f.kind !== 'view' || to.zhk !== f.zhk || to.sameAs)
-      errors.push(`[same-as] ${f.id} → ${f.sameAs}: пара — принятый вид того же ЖК без своей пары`);
+    const side = sideOf(f.id);
+    if (
+      !to ||
+      to.status !== 'approved' ||
+      to.kind !== 'view' ||
+      f.kind !== 'view' ||
+      to.zhk !== f.zhk ||
+      to.sameAs ||
+      !side ||
+      sideOf(to.id) !== side
+    )
+      errors.push(`[same-as] ${f.id} → ${f.sameAs}: плита — принятый вид той же стороны того же ЖК без своей плиты`);
   }
   const opts = (await prettier.resolveConfig(SAME_AS)) ?? {};
   const json = await prettier.format(JSON.stringify(Object.fromEntries(pairs.map((f) => [f.id, f.sameAs]))), {
@@ -464,6 +479,13 @@ export async function runCrops() {
     atomic(join(SITE, r.src), await cutCrop(masterBytes(site, masterId(key), cache), b, `okoem-crop ${key}`, recipeOf(r.src)));
   });
   if (todo.length) console.log(`[crops] кропов ${todo.length} → .cache/media-crops/`);
+  const dir = join(SITE, '.cache/media-crops');
+  const used = Object.values(site)
+    .map((r) => r.src)
+    .filter((src) => src.startsWith('.cache/media-crops/'));
+  const twins = existsSync(dir) ? cropTwins(readdirSync(dir), used) : [];
+  for (const f of twins) rmSync(join(dir, f), { force: true });
+  if (twins.length) console.log(`[crops] двойников прежних имён удалено ${twins.length}: ${twins.join(', ')}`);
   return 0;
 }
 

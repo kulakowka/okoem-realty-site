@@ -1,7 +1,7 @@
 [
   {
     "id": "G-COM",
-    "src": "src/assets/media/obshchee/okoem-kommercheskoe-pomeshchenie.jpg",
+    "src": "src/assets/media/tihiy-zaton/tihiy-zaton-kommercheskoe-pomeshchenie.jpg",
     "w": 2528,
     "h": 1696,
     "kb": 880.2,
@@ -26,11 +26,44 @@
       },
       {
         "key": "G-COM~3x2",
-        "place": "OfferCard 3:2-форма",
+        "place": "B04 / G 3:2",
+        "width": 1440,
+        "q": 50,
+        "kb": 97.1,
+        "limit": 160
+      },
+      {
+        "key": "G-COM~4x5",
+        "place": "лента · сетка T13 4:5",
+        "width": 540,
+        "q": 50,
+        "kb": 27.1,
+        "limit": 40
+      },
+      {
+        "key": "G-COM~4x5",
+        "place": "лента · сетка T13 4:5 · lab",
+        "width": 720,
+        "q": 50,
+        "kb": 43.9,
+        "limit": 40,
+        "lab": true
+      },
+      {
+        "key": "G-COM~3x2",
+        "place": "лента · сетка T13 3:2",
         "width": 540,
         "q": 50,
         "kb": 17.1,
-        "limit": 45
+        "limit": 40
+      },
+      {
+        "key": "G-COM",
+        "place": "лайтбокс T13",
+        "width": 2560,
+        "q": 42,
+        "kb": 181.7,
+        "limit": 260
       }
     ]
   },
