@@ -87,6 +87,10 @@ function scan(/** @type {boolean} */ checkWords) {
       a = a.parentElement;
     }
     if (by) {
+      // визуально скрытый предок (образец .vh: 1 × 1 px, clip-path: inset(50%)) — текст для чтения с экрана, а не потеря
+      // (просьба catalog 26.11: шапка карточной таблицы /o-kompanii/ < 37.5em — 20 предупреждений [clip] в r2)
+      const bb = by.getBoundingClientRect();
+      if (bb.width <= 1 && bb.height <= 1) continue;
       // карусель (auto, scroll) прокручивается; hidden и clip срезают текст без возможности его увидеть
       if (/^(?:hidden|clip)$/.test(getComputedStyle(by).overflowX) && ownText(el))
         clip.push(

@@ -1,5 +1,6 @@
+import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { criticalBytes, lcpMatches, lcpResource, median, runFault, summarize, verdict } from './lh-summary.mjs';
+import { criticalBytes, lcpMatches, lcpResource, median, runFault, strayTrap, summarize, verdict } from './lh-summary.mjs';
 
 /** Минимальный отчёт LH 13 */
 const lhr = (
@@ -163,5 +164,29 @@ describe('runFault: сбойный прогон LH — повтор, не мед
     expect(runFault({}, { scores: { performance: 1 }, lcp: 900 })).toBe('');
     // closed SEO-прогон без performance — не сбой
     expect(runFault({}, { scores: { seo: 1 }, lcp: NaN })).toBe('');
+  });
+});
+
+// интеграция r2: «Target.setAutoAttach timed out» из обработчика событий CDP — отказ вне await ронял lh.mjs после 4 из 54
+describe('strayTrap: отказ вне await — сбой прогона, а не падение серии', () => {
+  it('в отдельном node: процесс жив, take() отдаёт первую строку первого отказа и сбрасывает', () => {
+    const mod = new URL('./lh-summary.mjs', import.meta.url).href;
+    const code = `import { strayTrap } from ${JSON.stringify(mod)};
+      const t = strayTrap();
+      Promise.reject(new Error('Target.setAutoAttach timed out.\\nCall log'));
+      Promise.reject('второй');
+      await new Promise((r) => setTimeout(r, 50));
+      console.log(JSON.stringify([t.take(), t.take()]));`;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual(['Target.setAutoAttach timed out.', '']);
+  });
+  it('подписка — на unhandledRejection переданного процесса', () => {
+    const on: [string, (e: unknown) => void][] = [];
+    const t = strayTrap({ on: (ev: string, fn: (e: unknown) => void) => (on.push([ev, fn]), process) } as never);
+    expect(on.map(([ev]) => ev)).toEqual(['unhandledRejection']);
+    on[0][1]('строка 1\nстрока 2');
+    expect(t.take()).toBe('строка 1');
+    expect(t.take()).toBe('');
   });
 });

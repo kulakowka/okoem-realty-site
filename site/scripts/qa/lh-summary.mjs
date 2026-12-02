@@ -151,6 +151,26 @@ export function runFault(lhr, s) {
 }
 
 /**
+ * Отказ промиса вне await — обработчик событий CDP внутри Lighthouse (TargetManager._onFrameNavigated → «Target.setAutoAttach
+ * timed out», интеграция r2: сон машины) ронял весь lh.mjs после 4 из 54 эталонов mobile, desktop и строки summary не
+ * появлялись. Ловушка запоминает первый отказ; take() отдаёт его текущему прогону (сбой с повтором) и сбрасывает
+ * @param {Pick<NodeJS.Process, 'on'>} [proc]
+ */
+export function strayTrap(proc = process) {
+  let first = '';
+  proc.on('unhandledRejection', (/** @type {unknown} */ e) => {
+    first ||= String(e instanceof Error ? e.message : e).split('\n')[0];
+  });
+  return {
+    take() {
+      const s = first;
+      first = '';
+      return s;
+    },
+  };
+}
+
+/**
  * Медиана серии (п. 4): по Performance, при равенстве — по LCP (хуже — правее)
  * @template {{ s: { scores: Record<string, number>, lcp: number } }} R
  * @param {R[]} runs

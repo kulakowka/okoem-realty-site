@@ -1,10 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadTemplates } from './templates.mjs';
 import {
   awaitedFn,
   dirtyIssues,
+  distStale,
   gateResult,
+  generatedIssues,
   integrationIssues,
   lastRows,
   lhExpected,
@@ -19,6 +21,7 @@ import {
   templateIssues,
   todoIssues,
   expectedFails,
+  UNIT_GENERATED,
   unitIssues,
   unknownIds,
   zoneUrls,
@@ -335,5 +338,42 @@ describe('parseLinks: отчёт linkinator (интеграция r1)', () => {
     expect(parseLinks('')).toBeNull();
     expect(parseLinks('{"links": [')).toBeNull();
     expect(parseLinks('{"passed": true}')).toBeNull();
+  });
+});
+
+// интеграция r2: unit (шаг 2) шёл до prebuild — src/.generated/catalog.json от 26.11 дал ложный ✗ quiz.test
+describe('generatedIssues: файлы src/.generated/ для тестов шага 2 (интеграция r2)', () => {
+  const G = ['', 'generated'].join('.'); // без буквального пути: verify сканирует и этот файл
+  it('импорт с генератором — чисто; без генератора — ошибка один раз на файл; ?url и import() — тоже', () => {
+    const tests = [
+      { rel: 'src/a.test.ts', text: `import raw from '~/${G}/catalog.json';\nimport c from '../../${G}/catalog.json';` },
+      { rel: 'src/b.test.ts', text: `import d from '~/${G}/documents.json';\nconst u = await import('~/${G}/documents.json?url');` },
+      { rel: 'scripts/c.test.ts', text: `expect(w).toEqual([expect.stringMatching(/\\/src\\/\\${G}\\/catalog\\.json$/)]);` },
+    ];
+    expect(generatedIssues(tests)).toEqual([
+      `[unit] src/b.test.ts: читает src/${G}/documents.json, генератора перед unit нет (verify-lib UNIT_GENERATED) — тест увидит файл прошлой сборки`,
+    ]);
+    expect(generatedIssues(tests, { ...UNIT_GENERATED, 'documents.json': ['x.mjs'] })).toEqual([]);
+  });
+  it('генераторы — файлы сайта; всё, что читают тесты сайта, покрыто', () => {
+    const site = new URL('../../', import.meta.url);
+    for (const cmd of Object.values(UNIT_GENERATED)) expect(existsSync(new URL(cmd[0], site)), cmd[0]).toBe(true);
+    const tests = ['src', 'scripts']
+      .flatMap((d) => readdirSync(new URL(d, site), { recursive: true, encoding: 'utf8' }).map((n) => `${d}/${n}`))
+      .filter((n) => /\.test\.(?:ts|mjs)$/.test(n));
+    expect(generatedIssues(tests.map((rel) => ({ rel, text: readFileSync(new URL(rel, site), 'utf8') })))).toEqual([]);
+  });
+});
+
+describe('distStale: --only без build по готовой сборке (интеграция r2)', () => {
+  it('штамп с HEAD и чистым деревом — молчит; чужой коммит, грязь, нет штампа — строка [dist]', () => {
+    const now = { sha: 'b811d21', dirty: false };
+    expect(distStale({ sha: 'b811d21', dirty: false, env: { INDEXING_MODE: 'open' } } as never, now, 'dist-audit')).toBeNull();
+    expect(distStale({ sha: '0a1b2c3', dirty: false }, now, 'dist-audit')).toBe(
+      '[dist] dist-audit собрана не с HEAD b811d21: штамп 0a1b2c3 — гейты меряют старую сборку, в --only добавьте build',
+    );
+    expect(distStale({ sha: 'b811d21', dirty: true }, now, 'dist-audit')).toMatch(/штамп b811d21 \(грязное дерево\)/);
+    expect(distStale({ sha: 'b811d21', dirty: false }, { ...now, dirty: true }, 'd')).toMatch(/HEAD b811d21 \(дерево грязное\)/);
+    expect(distStale(null, now, 'dist-audit')).toMatch(/: штампа нет — /);
   });
 });

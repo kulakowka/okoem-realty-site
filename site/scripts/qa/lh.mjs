@@ -12,13 +12,15 @@
 //     LCP-узел = templates.json.lcp, пустые errors-in-console и inspector-issues;
 //   · вывод (п. 11): <outdir>/<form>/<key>.json (медианный прогон) + строка в <outdir>/summary.jsonl. Провал — код 1;
 //     сбой Lighthouse на эталоне (PROTOCOL_TIMEOUT, падение Chrome) — строка с ошибкой «[lh] сбой …», серия идёт дальше
-//     (Chrome перезапускается), код 3: verify сверяет строки с набором «эталон × форма» (ревью qa r1 P0-3).
+//     (Chrome перезапускается), код 3: verify сверяет строки с набором «эталон × форма» (ревью qa r1 P0-3);
+//   · исключение прогона и отказ CDP вне await (strayTrap; интеграция r2: Target.setAutoAttach timed out ронял скрипт) —
+//     сбой в `faults` с перезапуском Chrome и повтором, как runFault (до 2 на эталон × форму).
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { FIXTURES, isFixture } from '../../e2e/fixture-data.ts';
 import { seedStorage } from './lh-fixture.mjs';
-import { CATS, median, runFault, summarize, verdict } from './lh-summary.mjs';
+import { CATS, median, runFault, strayTrap, summarize, verdict } from './lh-summary.mjs';
 import { acquireLock, releaseLock } from './lock.mjs';
 import { loadTemplates, selectTemplates } from './templates.mjs';
 
@@ -53,6 +55,7 @@ const items = (rest.length ? rest : ['/']).flatMap((a) => {
 await acquireLock();
 mkdirSync(out, { recursive: true });
 const FLAGS = ['--headless=new', '--no-sandbox', '--ignore-certificate-errors'];
+const stray = strayTrap(); // до первого Lighthouse: отказ в обработчике CDP не роняет серию
 let chrome = await chromeLauncher.launch({ chromeFlags: FLAGS });
 let failed = 0;
 let crashed = 0;
@@ -87,15 +90,18 @@ try {
       let why = '';
       let retries = 0;
       /** @type {string[]} */
-      const faults = []; // сбойные прогоны (runFault) — в строку summary.jsonl
+      const faults = []; // сбойные прогоны (runFault, исключения) — в строку summary.jsonl
       for (let i = 0; i < runs; i++)
         try {
+          stray.take(); // отказ между прогонами (прогрев, перезапуск Chrome) — не этого прогона
           if (fx) await seedStorage(chrome.port, base, fx);
           const res = await lighthouse(
             base + it.url,
             { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: its, disableStorageReset: !!fx },
             form === 'desktop' ? desktopConfig : undefined,
           );
+          const lost = stray.take();
+          if (lost) throw new Error(`отказ CDP вне await: ${lost}`);
           if (!res?.lhr) {
             why = 'нет отчёта';
             continue;
@@ -111,6 +117,9 @@ try {
           }
         } catch (e) {
           why = String(/** @type {Error} */ (e)?.message ?? e).split('\n')[0];
+          faults.push(why);
+          console.log(`△ ${form} ${it.key} прогон ${i + 1}: сбой — ${why}${retries < 2 ? ', повтор' : ''}`);
+          if (retries++ < 2) i--;
           // Chrome мог упасть: новый на следующий прогон
           await Promise.resolve(chrome.kill()).catch(() => {});
           chrome = await chromeLauncher.launch({ chromeFlags: FLAGS });

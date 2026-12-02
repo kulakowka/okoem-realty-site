@@ -262,6 +262,28 @@ export function unitIssues(j, { code = 0, out = '', rel = (f) => f, mine = () =>
   return { errors, warnings };
 }
 const SKIPPED = new Set(['skipped', 'pending', 'todo', 'disabled']);
+
+/**
+ * src/.generated/* (gitignore) пишет prebuild шага 3, а тесты шага 2 их импортируют: файл прошлой сборки давал ложный ✗
+ * (интеграция r2: catalog.json от 26.11 — quiz.test на ценах до SPEC 1.4 data). Файл → генератор без браузера, verify
+ * зовёт его перед vitest
+ */
+export const UNIT_GENERATED = /** @type {Record<string, string[]>} */ ({ 'catalog.json': ['scripts/catalog/client.mjs'] });
+/**
+ * Тест читает src/.generated/<файл>, а генератора перед unit нет — ошибка: новый генерируемый файл снова дал бы ложный ✗
+ * @param {{ rel: string, text: string }[]} tests — файлы *.test.{ts,mjs}
+ * @param {Record<string, string[]>} [gens]
+ */
+export function generatedIssues(tests, gens = UNIT_GENERATED) {
+  const errors = new Set();
+  for (const t of tests)
+    for (const m of t.text.matchAll(/['"`][^'"`\n]*\.generated\/([\w.-]+?)(?:\?[^'"`\n]*)?['"`]/g))
+      if (!Object.hasOwn(gens, m[1]))
+        errors.add(
+          `[unit] ${t.rel}: читает src/.generated/${m[1]}, генератора перед unit нет (verify-lib UNIT_GENERATED) — тест увидит файл прошлой сборки`,
+        );
+  return [...errors];
+}
 /** «Tests  1 passed | 4 expected fail (5)» — итог vitest (ANSI снят) */
 export const expectedFails = (/** @type {string} */ out) =>
   Number(/(\d+) expected fail/.exec(out.replace(/\u001b\[[0-9;]*m/g, ''))?.[1] ?? 0);
@@ -360,6 +382,19 @@ export function integrationIssues(templates, known) {
 export function stampFresh(stamp, now) {
   if (!stamp || now.dirty || stamp.dirty || stamp.sha !== now.sha) return false;
   return JSON.stringify(Object.entries(stamp.env ?? {}).sort()) === JSON.stringify(Object.entries(now.env).sort());
+}
+
+/**
+ * Готовая сборка без build в этом прогоне (--only без build): не с HEAD или с грязного дерева — предупреждение
+ * (интеграция r2: перезапуск списком гейтов в worktree взял dist-audit от 03.11 — эталонов 3 из 54)
+ * @param {{ sha?: string, dirty?: boolean } | null} stamp — штамп .cache/qa-build
+ * @param {{ sha: string, dirty: boolean }} now
+ * @param {string} rel — каталог сборки
+ */
+export function distStale(stamp, now, rel) {
+  if (stamp && stampFresh(stamp, { ...now, env: /** @type {any} */ (stamp).env ?? {} })) return null;
+  const was = stamp ? `штамп ${stamp.sha}${stamp.dirty ? ' (грязное дерево)' : ''}` : 'штампа нет';
+  return `[dist] ${rel} собрана не с HEAD ${now.sha}${now.dirty ? ' (дерево грязное)' : ''}: ${was} — гейты меряют старую сборку, в --only добавьте build`;
 }
 
 /**
