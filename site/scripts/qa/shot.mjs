@@ -93,12 +93,14 @@ try {
           await page.close();
           continue;
         }
-        // блок без фиксированных слоёв (бар над формой B14 — ревью r1 mobile P2-1) и без отложенной отрисовки
-        await page.evaluate(() => {
+        // блок без фиксированных и липких слоёв вне него (бар над формой B14 — ревью r1 mobile P2-1; шапка sticky
+        // в WebKit ложилась на верх блока) и без отложенной отрисовки
+        await page.evaluate((sel) => {
+          const own = document.querySelector(sel);
           for (const x of document.querySelectorAll('body *'))
-            if (getComputedStyle(x).position === 'fixed')
+            if (/^(fixed|sticky)$/.test(getComputedStyle(x).position) && !own?.contains(x) && !x.contains(own))
               /** @type {HTMLElement} */ (x).style.setProperty('visibility', 'hidden', 'important');
-        });
+        }, selector);
         await page.addStyleTag({ content: '*{content-visibility:visible!important}' });
         await el.screenshot({ path: join(out, file) });
       } else if (viewportOnly) await page.screenshot({ path: join(out, file) });

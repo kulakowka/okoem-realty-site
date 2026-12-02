@@ -12,8 +12,8 @@
 //   · --dist: без сборки, проверяется переданная сборка (шаги 7–8 — только без --dist); --mode — её режим;
 //   · id гейтов: env check lint lint-styles lint-content contrast unit zone-guard todo mutate contract build templates
 //     html-validate budget img motion seo-assert url-lock lint-ads feeds-assert link-graph uniqueness iptc media ad-area links
-//     overflow-360 layout e2e transfer inp glyphs photocontrast lh lh:<T> shots lh-closed seo-mode lh-ym ym-diag consent
-//     pdf-check storage-check integration (contract — шаг 2 по src и шаг 4 по dist;
+//     overflow-360 layout e2e transfer inp cls-load glyphs photocontrast lh lh:<T> shots lh-closed seo-mode lh-ym ym-diag
+//     consent pdf-check storage-check integration (contract — шаг 2 по src и шаг 4 по dist;
 //     overflow-360 и layout — ещё [field-font], [seg-fill], [control-fit] (qa/fit-lib.mjs) и WebKit 320;
 //     layout — first-screen (+ WebKit 320), [bar-fit], [header-fit], crumbs, cells, hyphen и [price-line]; в полном — ещё overflow
 //     768–1600 и h1-lines; motion — 40 §40.12 п. 1, 2, 8: [motion-css] CSS сборки, [motion-scope] и [lcp] HTML,
@@ -142,6 +142,7 @@ const GATE_IDS = [
   'e2e',
   'transfer',
   'inp',
+  'cls-load',
   'glyphs',
   'photocontrast',
   'lh',
@@ -710,7 +711,7 @@ function stepGates(step) {
       'ad-area',
       'contract',
     ],
-    6: ['links', 'overflow-360', 'layout', 'e2e', 'storage-check', 'transfer', 'inp', 'glyphs', 'photocontrast', 'lh', 'shots'],
+    6: ['links', 'overflow-360', 'layout', 'e2e', 'storage-check', 'transfer', 'inp', 'cls-load', 'glyphs', 'photocontrast', 'lh', 'shots'],
   }[step];
 }
 if (!stop(1) && !stop(2) && needsBuild)
@@ -1143,6 +1144,14 @@ if (!stop(1) && !stop(2) && !stop(3) && !stop(4) && browserIds.length && distOk)
       const j = await qaJson('inp', ['scripts/qa/inp.mjs', base, ...ids, '--runs', String(Math.max(runs, 3))]);
       const skipped = (j.rows ?? []).filter((r) => r.skip).length;
       return { ...j, note: `сценариев ${ids.length}${skipped ? `, пропущено ${skipped} (шаблон не сдан)` : ''}` };
+    });
+    await gate(6, 'cls-load', async () => {
+      // ревью r1 perf-a11y P1-2: CLS загрузки под DevTools-троттлингом (шрифты после FCP), 412 и 1440, холодный кеш;
+      // ✗ > 0,1, △ > 0,01; под lock LH
+      const set = full || only.includes('cls-load') ? pick(null) : zone ? pick(zoneTemplates()) : [];
+      if (!set.length) return { skip: zone ? `нет эталонов зоны ${zone} в dist` : 'только в полном прогоне и --zone' };
+      const j = await qaJson('cls-load', ['scripts/qa/cls-load.mjs', base, ...set.map((e) => e.key)]);
+      return { ...j, note: `${set.length} эталонов × 412, 1440` };
     });
     await gate(6, 'glyphs', async () => {
       // 30 §30.4.1: unicode-range ⊆ cmap, U+2011, курсив; подписи планов; видимый текст эталонов 360/1440
