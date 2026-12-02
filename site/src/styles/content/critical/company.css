@@ -3,31 +3,33 @@
 @layer components {
   /* ── «О компании» (.page--show): hero с кадром, цифры, принципы, сданные дома, что строим, устройство, команда,
      реквизиты ── */
-  /* Hero: H1 и кадр G-MAKET 3:2 (LCP; кроп 3:2 — бокс задают width/height <img>). < 48em — кадр под H1 во всю ширину;
-     48–64em — 6/6, ≥ 64em — H1 7/12, кадр 5/12; H1 — по нижнему краю кадра. Ширины колонок = слоты ABOUT_HERO */
-  .company-hero__img {
+  /* Hero: H1 и кадр G-MAKET 3:2 (LCP; кроп 3:2 — бокс задают width/height <img>). < 37.5em — кадр под H1 во всю ширину;
+     37.5–64em — 6/6, ≥ 64em — H1 7/12, кадр 5/12; H1 — по нижнему краю кадра. Ширины колонок = слоты ABOUT_HERO */
+  .about-hero__img {
     justify-self: stretch;
   }
-  @media (width >= 48em) {
-    .company-hero {
+  @media (width >= 37.5em) {
+    .about-hero {
       grid-template-columns: repeat(12, minmax(0, 1fr));
       column-gap: var(--gutter);
     }
-    .company-hero > h1 {
+    .about-hero > h1 {
       grid-row: 1;
       grid-column: 1 / span 6;
       align-self: end;
     }
-    .company-hero__img {
+    /* по нижнему краю, без растяжки на высоту ряда: на 37.5–48em H1 в две строки выше кадра 3:2 */
+    .about-hero__img {
       grid-row: 1;
       grid-column: 7 / -1;
+      align-self: end;
     }
   }
   @media (width >= 64em) {
-    .company-hero > h1 {
+    .about-hero > h1 {
       grid-column-end: span 7;
     }
-    .company-hero__img {
+    .about-hero__img {
       grid-column-start: 8;
     }
   }

@@ -1,6 +1,6 @@
 ---
 // T27 /o-kompanii/ (20 §20.19, 70 §70.14.2, D81, D55, D56, D100, D32), `.page--show`: крошки → H1 «О компании «Окоём»»
-// с `.rest` и кадр G-MAKET (макет квартала в руках архитектора) — < 48em под H1, шире — справа от него; кадр — LCP
+// с `.rest` и кадр G-MAKET (макет квартала в руках архитектора) — < 37.5em под H1, шире — справа от него; кадр — LCP
 // (`img[data-lcp]`, D113; ревью сайта r1 desktop P2-24: у витрины `.page--show` кадр в 1Э) → факты companyFacts()
 // крупными цифрами → «Что для нас важно» (5 принципов) → «Сданные дома» #sdannye (9 очередей) → «Что строим сейчас»
 // (ZhkCard compact ЖК с недостроенными очередями — их Dz и Dp внутри карточек, под сеткой не повторяем: ревью r1
@@ -70,8 +70,8 @@ const ctx = { path, page: 'o-kompanii', entry: pm.entry };
 
 <Base page="show" barProfile="default" leadForms={['viewing']}>
   <Head slot="head" {...meta('T27', ctx)} jsonld={graph('T27', ctx)} />
-  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} class="company-hero">
-    <Img id="G-MAKET" sizes={ABOUT_HERO} priority class="company-hero__img" />
+  <TextHero slot="hero" path={path} h1={pm.h1} rest={pm.h1Rest} class="about-hero">
+    <Img id="G-MAKET" sizes={ABOUT_HERO} priority class="about-hero__img" />
   </TextHero>
 
   <section class="about-facts" aria-label="Компания в цифрах">
