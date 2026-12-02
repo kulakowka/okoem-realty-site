@@ -112,10 +112,11 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
         <button class="btn btn--tertiary flt-reset" type="button">
           Сбросить
         </button>
-        {/* не submit: нативная отправка GET до движка теряла фильтр (медленная сеть, ревью сайта r1 functional P1-1), а
-            command у submit Chrome игнорирует с предупреждением (perf-a11y P2-8). До движка — команда close (= «Показать»,
-            движок применит изменённые поля); с ним — sheet.ts: закрытие кадром после нажатия (LoAF), Enter в поле — то же */}
-        <button class="btn btn--primary btn--l flt-show" type="button" commandfor="filters" command="close">
+        {/* submit формы (WCAG H32), без command: у submit Chrome его игнорирует с предупреждением (ревью сайта r1
+            perf-a11y P2-8). Форма есть в DOM только с оболочкой (её ставит из шаблона islands/lot-filter.ts), а оболочка
+            гасит любой submit и закрывает шторку кадром позже — нативного GET нет и до движка (functional P1-1): движок
+            применит изменённые поля. До оболочки формы нет — кнопка без владельца, закрыть шторку можно ✕ */}
+        <button class="btn btn--primary btn--l flt-show" type="submit" form={FORM}>
           Показать <span class="flt-show__n num">{m.found}</span>
           <span class="flt-show__w">{pluralForm(m.found, forms)}</span>
         </button>

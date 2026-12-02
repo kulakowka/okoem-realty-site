@@ -86,9 +86,10 @@ class LotFilter extends HTMLElement {
         } else if (b.matches('.flt-bar__g') && desk.matches) {
           e.preventDefault(); // ≥ 64em — поповер группы вместо панели (20 §20.8.2)
           void this.go('sheet').then(() => this.pop?.(b.value, b));
-        } else if (this.#ready || b.hasAttribute('commandfor')) go();
+        } else if (this.#ready || b.matches('[commandfor], .flt-show')) go();
         else {
-          // кнопки выдачи до движка: придержать, нажать повторно после start() (submit шахматки — тоже)
+          // кнопки выдачи до движка: придержать, нажать повторно после start() (submit шахматки — тоже; «Показать»
+          // шторки не держим — её submit гасит оболочка, ниже)
           e.preventDefault();
           e.stopImmediatePropagation();
           if (!held.includes(b)) held.push(b);
@@ -143,11 +144,11 @@ class LotFilter extends HTMLElement {
     // отдельным кадром после вычисления модулей движка (ждём его ≤ 150 мс: на медленной сети форма не ждёт);
     // запись состояния и фасеты — ещё кадром позже (engine.ts ждёт события lot-filter:form)
     const sheet = this.querySelector('dialog');
-    // «Показать» и Enter в поле — закрыть шторку (любое закрытие = «Показать», D91 п. 2). Кнопка — не submit: нативная
-    // отправка GET до движка теряла фильтр (ревью сайта r1 functional P1-1), команда у submit — предупреждение Chrome
-    // (perf-a11y P2-8). До движка закрывает её команда close (движок применит изменённые поля); с движком — кадром
-    // после нажатия, а не в нём: close() модального <dialog> снимает inert — пересчёт стиля всей страницы (LoAF ≤ 50,
-    // ревью r3 perf P1-2). Нативной отправки формы нет вовсе
+    // «Показать» и Enter в поле — закрыть шторку (любое закрытие = «Показать», D91 п. 2). «Показать» — submit формы
+    // (WCAG H32) без command (у submit — предупреждение Chrome, perf-a11y P2-8); submit гасим здесь, в оболочке, а не в
+    // движке: нативная отправка GET до движка теряла фильтр (ревью сайта r1 functional P1-1), движок применит
+    // изменённые поля. Закрытие — кадром после нажатия, а не в нём: close() модального <dialog> снимает inert —
+    // пересчёт стиля всей страницы (LoAF ≤ 50, ревью r3 perf P1-2). Нативной отправки формы нет вовсе
     const show = (e: Event) => {
       e.preventDefault();
       void afterPaint().then(() => sheet?.close());

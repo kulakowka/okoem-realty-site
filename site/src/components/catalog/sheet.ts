@@ -152,8 +152,8 @@ export function bind(c: Ctx): Form {
     const g = /^(price|area|floor)-(?:min|max)$/.exec(t.name)?.[1] as 'price' | 'area' | 'floor' | undefined;
     if (g && t.getAttribute('aria-invalid') !== 'true') setRange(g, c.s[g], g === 'price' ? 1e6 : 1);
   });
-  // «Показать» и Enter в поле закрывает шторку оболочка (islands/lot-filter.ts): кнопки submit у формы нет
-  // (ревью сайта r1 functional P1-1), состояние полей уже в c.s — его пишет onInput
+  // «Показать» (submit) и Enter в поле закрывает шторку оболочка (islands/lot-filter.ts), она же гасит submit — нативного
+  // GET нет (ревью сайта r1 functional P1-1); состояние полей уже в c.s — его пишет onInput
 
   // состояние URL → форма, затем ввод до движка поверх (оболочка держала touched)
   write();
