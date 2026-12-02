@@ -2,7 +2,9 @@
 // B13 «Частые вопросы» (20 §20.3, D89 п. 5): общие ответы faq.yaml по номерам `refs` — без FAQPage, с data-faq-ref;
 // свои вопросы страницы `items` (T03: 6 шаблонов complex + до 2 из zhk/{slug}.md — их FAQPage ставит T03 через
 // graph('T03', {faq}) core); `facet` — вопросы посадочной T05/T16 из pages/kvartiry/{facet}.md (1–2, перед общими:
-// ревью сайта r1 seo P2-9 — на выдачах 2 общих и 1–2 по фасету вместо одинаковых 4). Слот `legal` — оговорки под списком (Dz + Dp, когда в ответах цены `[data-price]`: D89 п. 7 —
+// ревью сайта r1 seo P2-9 — на выдачах 2 общих и 1–2 по фасету вместо одинаковых 4). Ответ фасета один на T16 и T05
+// того же типа в разных ЖК — `data-faq-ref="facet-{facet}-faq-{n}"`: для гейта uniqueness это общий ответ, как q{n}
+// (`[text]` — шаблон, `[words]` — считается), а не свой текст страницы. Слот `legal` — оговорки под списком (Dz + Dp, когда в ответах цены `[data-price]`: D89 п. 7 —
 // в той же секции, один раз; просьба complex для T03). Внизу — ссылка на /faq/, если он опубликован. Фон блока —
 // `surface` (столбец «Фон» 20).
 import { isPublished } from '~/lib/published';
@@ -33,7 +35,7 @@ const { refs = [], items = [], facet, title = 'Частые вопросы', id 
 const common = await faqItems(refs);
 const own = facet ? await facetFaq(facet) : [];
 const list: { q: string; html: string; ref?: string }[] = [
-  ...own.map((i) => ({ q: i.qText, html: i.a.html })),
+  ...own.map((i) => ({ q: i.qText, html: i.a.html, ref: i.id })),
   ...items.map((i) => ({ q: i.qText ?? tpv(i.q), html: i.a.html })),
   ...common.map((i) => ({ q: i.qText, html: i.a.html, ref: i.id })),
 ];
