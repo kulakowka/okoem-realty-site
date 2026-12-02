@@ -608,6 +608,10 @@
       display: grid;
     }
   }
+  /* при фильтрах (видны «Применённые», render.ts) строка про выдачу SSR не к месту */
+  .flt-applied:not([hidden]) ~ .cat-list .flt-th {
+    display: none;
+  }
   .flt-th {
     margin-block: var(--space-5) 0;
     font: 400 0.875rem/1.25rem var(--font-sans);
@@ -900,6 +904,13 @@
   .flt ~ :is(.cat-sec, .cat-faq) {
     content-visibility: auto;
     contain-intrinsic-size: auto 480px;
+  }
+  /* ≥ 64em «Планировки» T05 — сетка: 4–5 плиток в два ряда (≈ 900). Заглушка 480 клала следующий блок поверх
+     второго ряда в раскладке до показа — axe target-size LH T05 desktop (ссылка плитки под чипами «В других ЖК») */
+  @media (width >= 64em) {
+    .flt ~ .cat-sec--tall {
+      contain-intrinsic-size: auto 900px;
+    }
   }
   .cat-sec__h {
     margin: 0 0 var(--space-6);

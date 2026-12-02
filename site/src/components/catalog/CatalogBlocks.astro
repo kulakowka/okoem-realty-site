@@ -168,7 +168,7 @@ for (const [key, on] of shown) if (on) bg[key] = k++ % 2 === 0 ? 'surface--alt' 
 )}
 
 {plans.length > 0 && z && (
-  <section class:list={['cat-sec', 'section', bg.plans]} aria-labelledby="planirovki">
+  <section class:list={['cat-sec', 'section', bg.plans, plans.length > 3 && 'cat-sec--tall']} aria-labelledby="planirovki">
     <div class="container">
       <h2 class="cat-sec__h" id="planirovki">
         {tp(`Планировки: ${typeLabel?.toLowerCase()}`)}

@@ -29,7 +29,7 @@ class LotFilter extends HTMLElement {
   #url = '';
   #json() {
     if (this.res) return;
-    this.res = fetch(this.#url, { signal: AbortSignal.timeout(8000), credentials: 'same-origin' });
+    this.res = fetch(this.#url, { signal: AbortSignal.timeout(8000) });
     this.res.catch(() => {}); // сбой разберёт движок (строка ошибки), до него — не «unhandled rejection»
   }
   /** «Показать ещё» без движка (SSR-состояние); `upto` — дорисовать до «Показано» из history.state */
@@ -78,7 +78,7 @@ class LotFilter extends HTMLElement {
       'click',
       (e) => {
         const b = (e.target as Element).closest?.<HTMLButtonElement>('button');
-        if (b?.matches('[commandfor="filters"][command="show-modal"]')) this.want = b.value;
+        if (b?.matches('[commandfor=filters]')) this.want = b.value; // «Фильтры» и кнопки полосы (value — группа)
         if (!b || !mine(b)) return;
         if (b.matches('.cat-more__btn') && !this.#eng && !location.search && !this.touched.size) {
           e.stopImmediatePropagation(); // SSR-выдача: «Ещё» без движка
@@ -107,33 +107,31 @@ class LotFilter extends HTMLElement {
     });
     // шахматка с «?» (заход, перезагрузка, «назад» без bfcache): L1 подняла оболочку по html.q — движок сам прочтёт
     // query (chessFrom) и покрасит ячейки (ревью сайта r1 functional P1-3, письмо lot)
+    const q = document.documentElement.classList.contains('q');
     if (chess) {
-      if (document.documentElement.classList.contains('q')) go();
+      if (q) go();
       return;
     }
     // после перерисовки — по чипам «Применённые» (их value — группа): «Ещё · {n}» — группы вне полосы (20 §20.8.1);
-    // «Фильтры · {n}» кнопки бара core (SPEC §1.2 А, ревью сайта r1 mobile P2-2); «Ещё 2 таунхауса» — только без
-    // фильтров (про выдачу SSR); сортировка — с фильтрами «По проектам» нет, порядок и подпись — «Сначала дешевле»
-    // (D139 п. 2, D91 п. 4, functional P2-2). В оболочке, а не в виде выдачи: граф движка — у потолка D127
+    // «Фильтры · {n}» кнопки бара core (SPEC §1.2 А, ревью сайта r1 mobile P2-2); сортировка — с фильтрами «По
+    // проектам» нет, порядок и подпись — «Сначала дешевле» (D139 п. 2, D91 п. 4, functional P2-2). В оболочке, а не в
+    // виде выдачи: граф движка — у потолка D127. «Ещё 2 таунхауса» при фильтрах прячет CSS (видны «Применённые»)
+    const sort = this.querySelector<HTMLSelectElement>('.flt-sort__sel');
     this.addEventListener('lot-filter:render', () => {
-      const on = [...this.querySelectorAll<HTMLButtonElement>('.flt-x')].map((b) => b.value);
+      const on = this.querySelectorAll<HTMLButtonElement>('.flt-x');
       const n = on.length;
-      const bar = [...this.querySelectorAll<HTMLButtonElement>('.flt-bar__g')].map((b) => b.value);
-      const rest = on.filter((g) => !bar.includes(g)).length;
+      let rest = 0;
+      for (const b of on) if (!this.querySelector(`.flt-bar__g[value="${b.value}"]`)) rest++;
       for (const x of this.querySelectorAll('.flt-bar__all-n')) x.textContent = rest ? ` · ${rest}` : '';
-      for (const b of document.querySelectorAll<HTMLElement>('.bar__cta[commandfor="filters"]'))
-        b.textContent = b.ariaLabel = n ? `Фильтры · ${n}` : 'Фильтры';
-      const th = this.querySelector<HTMLElement>('.flt-th');
-      if (th) th.hidden = n > 0;
-      const sel = this.querySelector<HTMLSelectElement>('.flt-sort__sel');
-      const pj = sel?.querySelector<HTMLOptionElement>('[value="proj"]');
-      if (!sel || !pj) return;
+      for (const b of document.querySelectorAll<HTMLElement>('.bar__cta[commandfor=filters]'))
+        b.textContent = b.ariaLabel = `Фильтры${n ? ` · ${n}` : ''}`;
+      const pj = sort?.querySelector<HTMLOptionElement>('[value=proj]');
+      if (!pj) return;
       pj.disabled = n > 0;
-      if (n && sel.value === 'proj') sel.value = 'price-asc';
+      if (n && pj.selected) sort!.value = 'price-asc';
     });
     // сортировку выбрали до подключения оболочки (L1 будит её по idle): событие ушло мимо — поле уже не SSR, остров
     // читает его при подключении (D126) и будит движок
-    const sort = this.querySelector<HTMLSelectElement>('.flt-sort__sel');
     if (sort?.selectedOptions[0]?.defaultSelected === false) {
       this.touched.set(sort, sort.value);
       go();
@@ -145,24 +143,19 @@ class LotFilter extends HTMLElement {
     // запись состояния и фасеты — ещё кадром позже (engine.ts ждёт события lot-filter:form)
     const sheet = this.querySelector('dialog');
     // «Показать» и Enter в поле — закрыть шторку (любое закрытие = «Показать», D91 п. 2). «Показать» — submit формы
-    // (WCAG H32) без command (у submit — предупреждение Chrome, perf-a11y P2-8); submit гасим здесь, в оболочке, а не в
-    // движке: нативная отправка GET до движка теряла фильтр (ревью сайта r1 functional P1-1), движок применит
-    // изменённые поля. Закрытие — кадром после нажатия, а не в нём: close() модального <dialog> снимает inert —
-    // пересчёт стиля всей страницы (LoAF ≤ 50, ревью r3 perf P1-2). Нативной отправки формы нет вовсе
-    const show = (e: Event) => {
+    // (WCAG H32) без command (у submit — предупреждение Chrome, perf-a11y P2-8), Enter в поле — неявная отправка той же
+    // кнопкой: обе — событием submit, его гасим здесь, в оболочке, а не в движке: нативная отправка GET до движка
+    // теряла фильтр (ревью сайта r1 functional P1-1), движок применит изменённые поля. Закрытие — кадром после нажатия,
+    // а не в нём: close() модального <dialog> снимает inert — пересчёт стиля всей страницы (LoAF ≤ 50, ревью r3 perf
+    // P1-2). Нативной отправки формы нет вовсе
+    this.addEventListener('submit', (e) => {
       e.preventDefault();
       void afterPaint().then(() => sheet?.close());
-    };
-    this.addEventListener('submit', show);
-    this.addEventListener('click', (e) => this.#ready && (e.target as Element).closest('.flt-show') && show(e));
-    this.addEventListener('keydown', (e) => {
-      const t = e.target as HTMLInputElement;
-      if (e.key === 'Enter' && t.type === 'text' && sheet?.contains(t)) show(e);
     });
     const tpl = this.querySelector<HTMLTemplateElement>('#tpl-filters');
     let focused = false; // фокус на легенду — один раз за открытие (showModal уже поставил его на ✕)
     const fill = () => {
-      if (!sheet?.open || !sheet.matches(':modal')) return;
+      if (!sheet?.matches(':modal')) return; // :modal — только открытая showModal()
       const body = sheet.querySelector('.flt-sheet__body');
       if (tpl && body && !body.querySelector('form')) {
         body.prepend(tpl.content.cloneNode(true));
@@ -177,7 +170,7 @@ class LotFilter extends HTMLElement {
     };
     let pending = false;
     const opened = () => {
-      if (pending || !sheet?.open || !sheet.matches(':modal')) return;
+      if (pending || !sheet?.matches(':modal')) return;
       pending = true;
       const eng = this.go('sheet').catch(() => {});
       void Promise.race([eng, new Promise((r) => setTimeout(r, 150))])
@@ -211,7 +204,6 @@ class LotFilter extends HTMLElement {
     // возврат без bfcache (20 §20.8.4): «Показано» из history.state — дорисовать SSR-выдачу без движка (позицию вернёт
     // more.ts, back.ts); при «?» — движок (render.ts)
     const st = history.state as { shown?: number } | null;
-    const q = document.documentElement.classList.contains('q');
     if (!q && st?.shown && st.shown > PAGE) void this.more(st.shown);
     if (q) go('render');
     else {
@@ -219,7 +211,7 @@ class LotFilter extends HTMLElement {
       const idle = () =>
         setTimeout(() => {
           if (!this.res && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData)
-            void fetch(this.#url, { credentials: 'same-origin', priority: 'low' }).catch(() => {});
+            void fetch(this.#url, { priority: 'low' }).catch(() => {});
         }, 3000);
       if (document.readyState === 'complete') idle();
       else addEventListener('load', idle, { once: true });
