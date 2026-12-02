@@ -287,6 +287,18 @@
 
 **Ящики:** core — D129 и ранний ♡ webkit; qa — `nojs.spec`, черновик, ♡ webkit, кнопки < 37.5em; catalog — `slotsOf`, `[motion-css]`, инлайн квиза до D; complex — то же и `[sep-lead]` B14; lot — `[price-attr]`, `data-queue`, `[sep-lead]`, `waitlist`; buy — `input.vh` радио форм, `BTN_HTML` только в `span`.
 
+## Интеграция r2 (02.12.2026)
+
+Пункт — `docs/reviews/integration-r2.md` (`todo` 1). `main` @ `e8c7e59` влит (fast-forward). Коммит `c970d7f`.
+
+| № | Гейт | Итог |
+|---|---|---|
+| 1 | `todo` — `TODO(convert)` в `catalog/critical/quiz.css` (D129 «`quiz.css` в `site.css`») | ◐ D ядра нет; в `site.css` квиз нельзя и на `main` 02.12: склейка с ним 12 828 Б br > 12 288, доля convert 3 260 > 2 304 (без него 11 797 и 2 229). Сделан канал по общему правилу D129 «`styles/<зона>/opt/<класс>.css`»: **`styles/forms/opt/quiz.css`** — postbuild 2b вставляет его инлайном страницам с `class="dlg quiz"` (`<Quiz />`): на сборке 843 стр. — 12 (T01 + 11 выдач T15/T16), в `astro dev` — плагин `okoem:opt-css` (импорт в `dev/convert.astro` снят). `forms/quiz.css` — переходный (строка порядка + `@import './opt/quiz.css'`) для импортов complex и catalog: пока они есть, правила на этих 12 страницах идут дважды. Инлайн T01 (br): 8 921 → 8 969 сейчас → ≈ 8 966 после снятия импортов; dist-ym 9 211 → 9 208 → ≈ 9 203 из 9 216; `/kvartiry/` 8 133 → 8 196 → ≈ 8 146. Метку снимает владелец файла — catalog (удалить `critical/quiz.css` и два импорта в `pages/kvartiry/`); complex — импорт в `t01.css` и тест `zhk/index.test.ts:38`; core — буква D129. Тест `styles/forms/quiz.test.ts` (3): модуль в `OPT_CSS`, ключ — класс диалога `Quiz.astro`, слой `components` без своей строки порядка, `site.css` квиз не тянет |
+
+**Проверки:** `astro check` 0/0/0 · vitest зоны (`components/{forms,quiz}`, `lib`, `styles/forms`, `pages`) 50 файлов · 2 920 ✓ (после `client.mjs`: `src/.generated/catalog.json` от 26.11 ронял `quiz.test`) · prettier, stylelint `styles/forms/**`, `lint-styles` 0 · zone-guard ✓ (5 файлов, своих `TODO(` 0, ждут зону 1). **accept** `c970d7f`: ❌ только `budget [frame] L2 core ≈ 2,62 > 2,6` (D107, core, пункт r2); `check`, `lint`, `unit` 4 852 из 4 860, сборка 843, `templates` 54/54, `html-validate`, `contract`, `motion`, `ad-area`, `seo-assert` — ✓; `site.css` 11 797, доля convert 2 229 ≤ 2 304.
+
+**Ящики:** catalog — удалить `critical/quiz.css` и импорты; complex — импорт `t01.css` и тест; core — буква D129 (и 60 §60.7). После их правок convert удаляет `forms/quiz.css`.
+
 ## Как запускать
 
 ```bash
@@ -334,11 +346,13 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash scripts/qa/z
 22. **Ранний submit — L1 core (r3):** перехват во frame снят ради доли L2 (D107): L1 гасит клик по кнопке неопределённого острова и повторяет его после define, а неявная отправка Enter — тоже click по кнопке. Кнопки без JS снимает frame (`data-nojs-off`): disabled-кнопка не получает click, L1 его бы не увидел.
 23. **`#podbor` — скрипт `<Quiz>` (r3):** будит остров только на T01/T15/T16 (`load`, `hashchange`), а не в L2 всех ≈ 840 страниц.
 24. **Формат → ЖК — `fit()` по классам стадии, не по видимости (r3):** черновик восстанавливается в закрытых `<details>`, где `checkVisibility()` ложна для всех радио.
+25. **Квиз — CSS по месту (интеграция r2):** `styles/forms/opt/quiz.css` по классу `quiz` (диалог `<Quiz />`), не `site.css` (склейка 12 828 > 12 288, доля 3 260 > 2 304) и не импорты в страницах соседей; D129 буквально — ждёт правки core.
 
 ## Заглушки и TODO
 
 - ~~`TODO(core)` в `forms/page-meta.ts`~~ — снят в интеграции r1: `.rest` в `companyMeta` core (`84ea955`); фолбэк страницы после синка core — мёртвая ветка, убрать.
 - ~~`TODO(core)` в `/partneram/`~~ (Primary бара «Фиксация» → `#zayavka`, D97) — меток `TODO(` в своих файлах 0 (zone-guard).
+- `TODO(convert)` в `catalog/critical/quiz.css` (последняя метка сайта) — снимает catalog удалением файла: квиз — `forms/opt/quiz.css` по классу (интеграция r2); переходный `forms/quiz.css` — удалить после импортов complex и catalog.
 - `TODO(convert)` у соседей закрываются: `MobileBar` (core) — `#quiz` готов; `actions.ts` (core) → `lib/storage.ts`; `zhk/stub/QuizBlock` (complex); `catalog/store.ts`, `FinalBlock` (catalog) — см. «Входящие».
 - `LocationScheme portfolio` на `/kontakty/` — заглушка plans («Схема локации появится вместе с зоной plans»).
 - ~~`TODO(catalog)` в `quiz/card.ts`~~ — снят в интеграции r1: `slotsOf()` catalog не взят (`result` 6,08 > 6, `lot-filter` 18,09 > 18), карточка — свои слоты на функциях catalog, равенство с `lotSlots()` — тест.
@@ -404,3 +418,5 @@ bash /Users/ak/sources/experiments/realty-site/.builds/slot.sh bash scripts/qa/z
 - accept 2026-11-26 12:27 · `fa05ed3` · verify --zone convert: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-26 13:37 · `aea4512` · verify --zone convert: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 06:25 · `c970d7f` · verify --zone convert: ❌ красный (dist-report/verify.md)
