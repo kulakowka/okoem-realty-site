@@ -1,20 +1,14 @@
-/* Планы вне 1Э (вход catalog.css — 60 §60.7, подключает catalog): схема этажа и блока ТХ (floor.css), затухание слоёв
+/* Планы вне 1Э (вход catalog.css — 60 §60.7, подключает catalog): схема этажа и блока ТХ (floor.css), переходы слоёв
    плана и печать лота и планировки (D63, 30 §30.6) — план 170 мм, мебель как на экране, размеры — как выбраны (по
    умолчанию выключены), переключатели скрыты. Основные правила — critical/plan.css (D129: доля инлайна T08 ≤ 1 400). */
 @import './floor.css';
 
 @layer components {
-  /* Слои «Мебель» и «Размеры» (40 M13): на экране выключенный слой ещё и прозрачен — затухание --dur-2, visibility из
-     critical/plan.css меняется в конце (allow-discrete). Только экран: в печати opacity < 1 в main нет (40 §40.12 п. 9).
-     Файл приходит до первого клика — первой отрисовке это не нужно */
+  /* Слои «Мебель» и «Размеры» (40 M13): затухание --dur-2, visibility из critical/plan.css меняется в конце
+     (allow-discrete). Значения (visibility и экранная opacity) — только в critical/plan.css: файл приходит после первой
+     отрисовки и не должен их менять — иначе переход в 1Э ([motion-1e], интеграция r2). Только экран: в печати
+     opacity < 1 в main нет (40 §40.12 п. 9) */
   @media screen and (prefers-reduced-motion: no-preference) {
-    .plan-dims,
-    :is(.plan-box, .plan-view):has(input[name='plan-furn']:not(:checked)) .plan-furn {
-      opacity: 0;
-    }
-    :is(.plan-box, .plan-view):has(input[name='plan-dims']:checked) .plan-dims {
-      opacity: 1;
-    }
     :is(.plan-furn, .plan-dims) {
       transition:
         opacity var(--dur-2) var(--ease-out),
