@@ -126,7 +126,7 @@ describe('postbuild: знак между частями H1 (шаг 1b, ревь�
   it('«.» перед прописной, «,» перед цифрой и не предлогом, с предлога — без знака; второй <h1> не трогаем', () => {
     const t01 = injectH1Sep(h1('Дом с горизонтом', '<span>Новостройки <span class="nowrap">бизнес-</span></span>'));
     // знак — в конце .main строчным элементом: innerText = textContent (e2e pages-structure)
-    expect(t01).toContain('<span class="main">Дом с горизонтом<span class="h1-sep">.</span></span> <span class="rest">');
+    expect(t01).toContain('<span class="main">Дом с горизонтом<span class="vh-sep">.</span></span> <span class="rest">');
     expect(text(t01)).toBe('Дом с горизонтом. Новостройки бизнес-');
     expect(text(injectH1Sep(h1('<span>Квартира № 118</span>', '72,1 м² · 4-й этаж')))).toBe('Квартира № 118, 72,1 м² · 4-й этаж');
     expect(text(injectH1Sep(h1('Шахматка ЖК «Т»', 'корпус 4')))).toBe('Шахматка ЖК «Т», корпус 4');
