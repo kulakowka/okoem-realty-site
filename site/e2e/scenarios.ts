@@ -77,15 +77,40 @@ let tapInput = false;
 export const setTapInput = (on: boolean): void => {
   tapInput = on;
 };
-/** Нажать цель сценария: в замере INP — касанием (см. setTapInput), иначе клик Playwright */
+/**
+ * Нажать цель сценария: в замере INP — касанием (см. setTapInput), иначе клик Playwright. Рамка — после покоя раскладки:
+ * прокрутка будит `content-visibility: auto` соседних блоков, и якорь прокрутки сдвигает цель уже после scrollIntoView
+ * (интеграция r2: «Показать ещё» T15 уезжала на 64 px, касание по старой рамке шло мимо — more-24 ✗ по таймауту 5 с).
+ * Касание мимо цели (сверху другой узел) — ошибка с именем узла, а не таймаут ответа
+ */
 async function press(page: Page, el: Locator): Promise<void> {
   const touch = tapInput && (await page.evaluate(() => navigator.maxTouchPoints > 0));
   if (!touch) return el.click();
   await el.scrollIntoViewIfNeeded();
-  const b = await el.boundingBox();
+  const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50)))));
+  let b = await el.boundingBox();
+  for (let i = 0; i < 20; i++) {
+    await frame();
+    const nb = await el.boundingBox();
+    const still = !!b && !!nb && Math.abs(nb.x - b.x) < 0.5 && Math.abs(nb.y - b.y) < 0.5;
+    b = nb;
+    if (still) break;
+  }
   if (!b) return el.click();
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50)))));
-  await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  const x = b.x + b.width / 2;
+  const y = b.y + b.height / 2;
+  const over = await el.evaluate(
+    (t, [px, py]) => {
+      const e = document.elementFromPoint(px, py);
+      return !e || t.contains(e)
+        ? ''
+        : `${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className ? `.${e.className.split(' ')[0]}` : ''}`;
+    },
+    [x, y],
+  );
+  if (over) throw new Error(`касание ${Math.round(x)},${Math.round(y)} — сверху ${over}, не цель сценария`);
+  await frame(); // проверки CDP — до паузы, не в кадре взаимодействия
+  await page.touchscreen.tap(x, y);
 }
 const waitFor =
   (page: Page, selector: string, state: 'visible' | 'attached' = 'attached') =>

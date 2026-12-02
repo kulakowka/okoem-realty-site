@@ -186,19 +186,27 @@ try {
     }
     const done = [];
     let skip = '';
-    for (let i = 0; i < runs && !skip; i++)
+    let fault = '';
+    for (let i = 0; i < runs && !skip && !fault; i++)
       try {
         done.push(await once(browser, job));
       } catch (e) {
         if (e instanceof ScenarioSkip) skip = e.message;
-        else ((job.it.pending ? warnings : errors).push(`[inp] ${tag}: ${String(e).split('\n')[0]}`), (skip = 'ошибка'));
+        else fault = String(e).split('\n')[0];
       }
+    // сбой прогона — ошибка с причиной (в r2 строка была «△ … ошибка: ошибка», а verify считал её «пропуском: шаблон не сдан»)
+    if (fault) {
+      (job.it.pending ? warnings : errors).push(`[inp] ${tag}: ${fault}`);
+      rows.push({ id: job.id, key: job.it.key, url: job.it.url, error: fault });
+      line(job.it.pending ? 'warn' : 'fail', `${tag} — ошибка: ${fault}`);
+      continue;
+    }
     if (skip) {
       // нет страницы или хука у сданного эталона — ошибка, а не тихий пропуск (ревью qa r1 P0-1)
       const waits = job.it.pending || (!!job.s && !zoneDone(job.s.owner, entries));
-      if (skip !== 'ошибка' && !waits) errors.push(`[scenario] ${tag}: хук не найден — ${skip}`);
+      if (!waits) errors.push(`[scenario] ${tag}: хук не найден — ${skip}`);
       rows.push({ id: job.id, key: job.it.key, url: job.it.url, skip });
-      line(waits || skip === 'ошибка' ? 'warn' : 'fail', `${tag} — ${waits ? 'пропуск' : 'ошибка'}: ${skip}`);
+      line(waits ? 'warn' : 'fail', `${tag} — ${waits ? 'пропуск' : 'ошибка'}: ${skip}`);
       continue;
     }
     const j = judge(job.id, done, { inp: !!job.s });
