@@ -1,8 +1,10 @@
 ---
 // T17 «Как купить» (20 §20.15; тексты — 70 §70.14.1 = 08b §2.0, мета — 50 §50.8): hero без чисел, ◀ [Подобрать способ
-// покупки] → #zayavka (mortgage, purchase: unknown) → 1 «ДДУ и эскроу»: 5 шагов + текст → 2 «Способы оплаты» (8 карточек
-// без чисел) → 3 эскроу → 4 B15 «Особые условия» → 5 B13 → 6 B14 mortgage «Подберём способ покупки». Бар default,
-// Primary «Подобрать» (SPEC §1.2 А, Б). Фон: alt / base по очереди, B14 — tint.
+// покупки] → #zayavka (mortgage, purchase: unknown) → 1 «ДДУ и эскроу»: 5 шагов + текст → 2 «Способы покупки» (8 карточек
+// без чисел: шесть способов оплаты, бронь, без визита) с кадром сделки G-KEYS → 3 эскроу → 4 B15 «Особые условия» → 5 B13
+// → 6 B14 mortgage «Подберём способ покупки». Бар default, Primary «Подобрать» (SPEC §1.2 А, Б). Фон: alt / base по
+// очереди, B14 — tint. Кадр — в блоке 2, а не в hero: LCP T17 — h1, .lede (templates.json), блок 2 ниже первого экрана
+// на всех ширинах (ревью сайта r1 desktop № 22: «страница без кадров»).
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Hero from '~/components/buy/Hero.astro';
@@ -13,6 +15,7 @@ import WayCards from '~/components/buy/WayCards.astro';
 import EscrowSteps from '~/components/buy/EscrowSteps.astro';
 import Offers from '~/components/buy/Offers.astro';
 import Faq from '~/components/content/Faq.astro';
+import Img from '~/components/ui/Img.astro';
 import LeadFinal from '~/components/forms/LeadFinal.astro';
 import { HUB, WAY_CARDS } from '~/components/buy/ways';
 import { offerDates, offersLastEnd, offersOf } from '~/components/buy/offers';
@@ -20,6 +23,7 @@ import { getCatalog } from '~/lib/catalog/load';
 import { url } from '~/lib/routes';
 import { crumbs, meta } from '~/lib/seo';
 import { tp } from '~/lib/typograf';
+import type { ImgPreset } from '~/lib/images';
 import buyCss from '~/styles/buy/buy.css?url';
 import '~/styles/buy/critical/hero.css';
 
@@ -32,6 +36,17 @@ const ctx = JSON.stringify(hub.final.context);
 const dates = offerDates(offers, cat.asOf);
 /** после конца последней акции B15 пуст (D83): секцию с H2 и «Все акции» прячет предохранитель дат */
 const lastEnd = offersLastEnd(undefined, 3, cat);
+/** кадр сделки (ключи, G-KEYS): ≥ 64em — 4:5 в колонке 5/12 слева от карточек, ниже — 3:2 над ними (CSS режет до 2:1);
+ *  lazy — блок 2 всегда ниже первого экрана. sizes — по контейнеру (поля и гаттеры — layout.css) */
+const keys = {
+  name: 'wayKeys',
+  sizes:
+    '(min-width:100em) 537px, (min-width:80em) calc((100vw - 152px) * 5 / 12), (min-width:64em) calc((100vw - 104px) * 5 / 12), (min-width:37.5em) calc(100vw - 64px), (min-width:24.375em) calc(100vw - 40px), calc(100vw - 32px)',
+  sources: [
+    { media: '(width < 64em)', crop: '3x2', widths: [360, 540, 720, 1080] },
+    { media: '(width >= 64em)', crop: '4x5', widths: [360, 540, 720, 1080] },
+  ],
+} satisfies ImgPreset;
 ---
 
 <Base page="ui" barProfile="default" dates={dates}>
@@ -55,7 +70,12 @@ const lastEnd = offersLastEnd(undefined, 3, cat);
   <section class="section" aria-labelledby="hub-ways">
     <div class="container way-sec way-sec--wide">
       <SecHead id="hub-ways" title={hub.waysH} />
-      <WayCards cards={WAY_CARDS()} />
+      <div class="way-pick">
+        <div class="way-pick__media">
+          <Img id="G-KEYS" sizes={keys} />
+        </div>
+        <WayCards cards={WAY_CARDS()} cols={2} />
+      </div>
     </div>
   </section>
   <div class="section surface--alt">

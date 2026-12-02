@@ -5,11 +5,14 @@ import { lotsOf } from '~/lib/catalog/indexes';
 import {
   chipText,
   listedOffers,
+  offerCover,
   offersOf,
   offerDates,
   offersLastEnd,
+  offerList,
   offerLots,
   offerPlans,
+  offerUnits,
   offerRows,
   offerScope,
   offerState,
@@ -58,6 +61,13 @@ describe('B15', () => {
     expect(offersOf('tz', 3, cat).map((o) => o.id)).toEqual(['tz-terrasy-5']);
     expect(offersOf('sl', 3, cat)).toEqual([]);
     expect(offersOf(undefined, 1, cat)).toHaveLength(1);
+  });
+});
+
+describe('обложка OfferCard (90 «Обложки акций», ревью сайта r1 desktop P1-6)', () => {
+  it('кадр по теме акции; вне таблицы — {zhk}-EXT', () => {
+    expect(['vl-pervye-20', 'tz-terrasy-5', 'oy-parking-30'].map((id) => offerCover(byId(id)))).toEqual(['vl-EXT', 'tz-INT1', 'G-PARK']);
+    expect(offerCover({ id: 'x', appliesTo: { projectIds: ['sg'] } })).toBe('sg-EXT');
   });
 });
 
@@ -123,5 +133,24 @@ describe('T20: участники', () => {
     expect(offerScope(byId('vl-pervye-20'), cat)).toEqual({ kind: 'plans', zhk: 'vl' });
     expect(offerPlans(byId('vl-pervye-20'), 6, cat).every((p) => p.state === 'presale')).toBe(true);
     expect(offerScope(byId('oy-parking-30'), cat)).toEqual({ kind: 'parking', zhk: 'oy' });
+  });
+  it('vl — список акции (10 §10.19): 20 квартир vl-1 flat, первые по цене и id; таблица «дом × этаж»', () => {
+    const o = byId('vl-pervye-20');
+    const units = offerUnits(o, cat);
+    expect(units).toHaveLength(20);
+    expect(units.every((u) => u.projectId === 'vl' && u.phaseId === 'vl-1' && u.kind === 'apartment' && u.format === 'flat')).toBe(true);
+    const rest = lotsOf({ projectId: 'vl', phaseId: 'vl-1', kind: 'apartment', scope: 'all' }, cat).filter(
+      (u) => u.format === 'flat' && !units.includes(u),
+    );
+    expect(Math.min(...rest.map((u) => u.price))).toBeGreaterThanOrEqual(Math.max(...units.map((u) => u.price)));
+    const l = offerList(o, cat)!;
+    expect(l.rows.flatMap((r) => r.cells.flat())).toHaveLength(20);
+    expect(l.floors).toEqual([...new Set(units.map((u) => u.floor))].sort((a, b) => a - b));
+    expect(l.lede).toMatch(/^В акции 20 квартир по планировке «.+» на \d+–\d+ этажах домов [\d, и]+\.$/u);
+    expect(l.plans.length).toBeGreaterThan(0);
+  });
+  it('без limit — списка нет (участники — LotCard по promoIds)', () => {
+    expect(offerList(byId('tz-terrasy-5'), cat)).toBeNull();
+    expect(offerUnits(byId('oy-parking-30'), cat)).toEqual([]);
   });
 });

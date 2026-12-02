@@ -47,7 +47,9 @@ const {
   th = false,
   label = th ? 'таунхаус' : 'квартира',
   programs = ['market', 'family', 'combo'],
-  children = 1,
+  // 2 детей: 1 ребёнок — худший случай программы (12 %, лимит 12 млн) первым экраном расчёта (ревью сайта r1 business
+  // № 19); 2 — середина шкалы, лимит 15 млн — тот же порог «до X млн ₽», что у подборки T16 pod-semeynuyu-ipoteku
+  children = 2,
   downPct: down0,
   termYears = 30,
   level = 3,
@@ -109,7 +111,7 @@ const ranges = [
         </fieldset>
       )}
       {progs.includes('family') && (
-        <fieldset class="field calc__kids" hidden={prog !== 'family'}>
+        <fieldset class="field calc__kids">
           <legend class="field__label">Детей в семье</legend>
           <div class="seg">
             {Array.from({ length: kidsMax }, (_, i) => (
@@ -177,7 +179,9 @@ const ranges = [
       </label>
     </div>
     <div class="calc__side">
-      <div class="calc__res">
+      {/* цена вне 1–500 млн: остров ставит .calc__res aria-hidden = aria-invalid поля — результат прошлой цены
+          приглушён и скрыт от AT (ревью сайта r1 functional № 10); озвучка ошибки — aria-live ниже, вне .calc__res */}
+      <div class="calc__res" data-slot="res">
         {[0, 1].map((i) => (
           <div class="calc__k" data-slot={`k${i}`} hidden={parts <= i}>
             <p class="ad-psk-calc">
@@ -208,14 +212,14 @@ const ranges = [
         <p class="calc__ex" data-slot="ex">
           {s.ex}
         </p>
-        <p class="vh" aria-live="polite" data-slot="live"></p>
       </div>
+      <p class="vh" aria-live="polite" data-slot="live"></p>
       {/* 20 §20.15: [Подобрать программу] — кнопка (Secondary: Primary экрана — у бара и шапки), «Покажу квартиры до X» —
           ссылка (Tertiary со стрелкой); вне .calc__res */}
       {(budgetLink || zayavka) && (
         <div class="calc__act">
           {zayavka && (
-            <a class="btn btn--secondary calc__main" href="#zayavka" data-place="kak-kupit" data-ctx={ctx}>
+            <a class="btn btn--secondary calc__main" href="#zayavka" data-place="kak-kupit" data-ctx={ctx} data-slot="z">
               Подобрать программу
             </a>
           )}

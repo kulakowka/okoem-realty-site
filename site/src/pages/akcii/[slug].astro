@@ -3,11 +3,11 @@
 // H1 = title (без чисел) → строка статуса → кадр ЖК (LCP, img[data-lcp]; ≥ 64em — справа от H1) →
 // section[data-ad="offer"][data-end] «Условия акции»: <dl> (размер первой строкой, полный срок) → Do → Dz → «Кто
 // участвует»: tz — 8 лотов + [Выбрать квартиру] (T05 s-terrasoy или T04 + data-carry) + Dz + Dp; oy — паркинг; vl —
-// планировки presale + Dz + Dp, [Сообщить о старте продаж] до salesStart, затем — «Продажи открыты» + [Перезвоните
-// мне] → «Другие акции» после end. ◀ в hero нет (20 §20.2.1). Состояния — D83 в SSR,
-// тексты — 70 §70.6.3–§70.6.4, как у OfferCard: «Начнётся» / «Действует до» / «Акция завершилась»; после конца лоты
-// скрыты. Primary экрана — у бара (< 64em) и у шапки (≥ 64em: ◀ нет, hero-passed с первой отрисовки), поэтому главное
-// действие блока — Secondary, прочие — Tertiary со стрелкой (20 §20.0 п. 1).
+// список квартир акции таблицей «дом × этаж» (limit, 10 §10.19) + их планировки + Dz + Dp, [Сообщить о старте продаж]
+// до salesStart, затем — «Продажи открыты» + [Перезвоните мне] → «Другие акции» после end. ◀ в hero нет (20 §20.2.1).
+// Состояния — D83 в SSR, тексты — 70 §70.6.3–§70.6.4, как у OfferCard: «Начнётся» / «Действует до» / «Акция
+// завершилась»; после конца лоты скрыты. Primary экрана — у бара (< 64em) и у шапки (≥ 64em: ◀ нет, hero-passed с первой
+// отрисовки), поэтому главное действие блока — Secondary, прочие — Tertiary со стрелкой (20 §20.0 п. 1).
 import Base from '~/layouts/Base.astro';
 import Head from '~/components/seo/Head.astro';
 import Disclaimer from '~/components/ui/Disclaimer.astro';
@@ -18,7 +18,7 @@ import Img from '~/components/ui/Img.astro';
 import Hero from '~/components/buy/Hero.astro';
 import SecHead from '~/components/buy/SecHead.astro';
 import { offerDisclosure, dateLong } from '~/components/buy/disclosure';
-import { offerLots, offerPlans, offerRows, offerScope, offerState } from '~/components/buy/offers';
+import { offerList, offerLots, offerPlans, offerRows, offerScope, offerState } from '~/components/buy/offers';
 import type { Promo } from '~/types/catalog';
 import { getCatalog } from '~/lib/catalog/load';
 import { publishedOffers, zhkView } from '~/lib/catalog/indexes';
@@ -49,7 +49,9 @@ const live = state !== 'ended';
 
 // участники и действия блока «Какие квартиры участвуют»
 const lots = scope.kind === 'lots' && live ? offerLots(o, 8, cat) : [];
-const plans = scope.kind === 'plans' && live ? offerPlans(o, 6, cat) : [];
+/** список квартир акции с лимитом (vl-pervye-20, 10 §10.19): таблица «дом × этаж» и планировки участников, а не все */
+const list = scope.kind === 'plans' && live ? offerList(o, cat) : null;
+const plans = scope.kind === 'plans' && live ? offerPlans(o, 6, cat).filter((p) => !list || list.plans.includes(p.id)) : [];
 const t05 = url.tip(zhk, 's-terrasoy');
 const pick =
   o.appliesTo.features?.includes('terrace') && isPublished(t05)
@@ -91,9 +93,8 @@ const frame = {
     { media: '(width >= 64em)', crop: '3x2', widths: [540, 720, 1080] },
   ],
 } satisfies ImgPreset;
-/** лид vl: вторая фраза — до старта продаж и после (D83); старт уже прошёл на сборке — только «после» */
+/** лид presale-акции без limit (списка нет): до старта продаж и после (D83) */
 const plansLede = {
-  lead: 'Список квартир акции назовёт менеджер со дня старта продаж.',
   before: 'Пока — планировки 1-й очереди.',
   after: 'Ниже — планировки 1-й очереди.',
 };
@@ -162,11 +163,38 @@ const plansLede = {
         {scope.kind === 'plans' && (
           <>
             <SecHead id="offer-scope" title="Какие квартиры участвуют">
-              <p class="way-sec__lede">
-                {tp(plansLede.lead)} {soonSales && <span data-before={soonSales}>{tp(plansLede.before)}</span>}
-                <span data-after={soonSales ?? undefined}>{tp(plansLede.after)}</span>
-              </p>
+              {list ? (
+                <p class="way-sec__lede">{tp(list.lede)}</p>
+              ) : (
+                <p class="way-sec__lede">
+                  {soonSales && <span data-before={soonSales}>{tp(plansLede.before)}</span>}
+                  <span data-after={soonSales ?? undefined}>{tp(plansLede.after)}</span>
+                </p>
+              )}
             </SecHead>
+            {list && (
+              <table class="offer-list">
+                <caption>Номера квартир акции</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Дом</th>
+                    {list.floors.map((f) => (
+                      <th scope="col">{`${f} этаж`}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.rows.map((r) => (
+                    <tr>
+                      <th scope="row">{r.house}</th>
+                      {r.cells.map((c) => (
+                        <td class="num">{c.length ? tp(`№ ${c.join(', ')}`) : '—'}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
             <p class="offer-scope__start">
               {soonSales && <span data-before={soonSales}>{tp(`Старт продаж — ${dateLong(soonSales)}`)}</span>}
               <span data-after={soonSales ?? undefined}>{tp('Продажи 1-й очереди открыты — узнайте о квартирах в офисе продаж')}</span>
