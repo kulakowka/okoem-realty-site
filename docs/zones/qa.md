@@ -49,8 +49,10 @@
 ### Прогоны
 
 - `2c8e4c7` (P2-11, до остановки по лимиту 16:42): accept 15:41 МСК оборван на e2e 4 757 / 5 410 — без отчёта, строка «❌» внизу — от обрыва, не от гейта.
-- `77dc3b2` (ящик): accept 16:51 МСК — check 0 (720 файлов), lint, lint-styles, lint-content, contrast ✅, unit 4 888 из 4 896 ✅ (8 skip), красный только `zone-guard` — незакоммиченный `cls-load.mjs` (сдача по коммиту) → коммит `d882363`.
-- `d882363`: `astro check` 0 / 0 / 0 (722 файла); vitest `cls-load`, `h2-resolve`, `verify-lib`, `zone-guard` — 48 + 34 ✅; `cls-load` по `rc-1` — 108 замеров, ✗ 1, △ 22 (4,5 мин); снимки B14 `rc-1` глазами: Chromium 320 — подписи сегмента 20 из 46 (P1-2, до convert), WebKit 320 — без шапки поверх кадра. accept — ниже.
+- `77dc3b2` (ящик): accept 16:55 МСК — check 0 (720 файлов), lint, lint-styles, lint-content, contrast ✅, unit 4 888 из 4 896 ✅ (8 skip), красный только `zone-guard` — незакоммиченный `cls-load.mjs` (сдача по коммиту) → коммит `d882363`.
+- `d882363`: `astro check` 0 / 0 / 0 (722 файла); vitest `cls-load`, `h2-resolve`, `verify-lib`, `zone-guard` — 48 + 34 ✅; `cls-load` по `rc-1` — 108 замеров, ✗ 1, △ 22 (4,5 мин); снимки B14 `rc-1` глазами: Chromium 320 — подписи сегмента 20 из 46 (P1-2, до convert), WebKit 320 — без шапки поверх кадра.
+- `b7be5d9` (заметка; строка внизу — `4aa1244`, SHA берётся в конце прогона): accept 17:59 МСК, 53 мин — красный только `e2e`: ✓ 2 033, ✗ 6, skip 3 371 — `nojs.spec` × 3 × (chromium-360, chromium-1440), таймаут 45 с в `settleBar` (моя правка P2-11 `reach.mjs`: в контексте без JS rAF не приходит). Остальное: build, budget, seo-assert, lint-ads, feeds-assert, link-graph, iptc, media, motion, ad-area, contract, links (2 312, битых 0), glyphs ✅; storage-check △ 1; overflow-360, layout, transfer, inp, cls-load, lh, photocontrast — skip (у qa нет эталонов). Правка — `4aa1244` (+ `reach.test` «контекст без JS»: на старом коде 8 с таймаут); `nojs.spec` по сборке прогона — 226 из 226 ✅ (44 с).
+- `4aa1244`: accept 18:47 МСК — **✅ зелёный**, 38,5 мин: check 0, unit 4 892 из 4 900 (8 skip), zone-guard, contract, build, step 4 ✅ (△ budget 696, lint-content 3 066, uniqueness 75, lint-ads 6 — прежние), links ✅, **e2e ✓ 2 039 · ✗ 0** (skip 3 371 — шаблоны не qa), storage-check △ 1, glyphs ✅.
 
 ### Не моё — письма
 
@@ -809,3 +811,7 @@ Worktree во временной папке, ветка от `main`. Комми�
 - accept 2026-12-02 15:41 · `2c8e4c7` · verify --zone qa: ❌ красный (dist-report/verify.md)
 
 - accept 2026-12-02 16:55 · `77dc3b2` · verify --zone qa: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 17:59 · `4aa1244` · verify --zone qa: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 18:47 · `4aa1244` · verify --zone qa: ✅ зелёный (dist-report/verify.md)
