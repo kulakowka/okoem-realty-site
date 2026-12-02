@@ -8541,7 +8541,7 @@
     }
    ],
    "source": "manifest-oy.json",
-   "sameAs": "oy-VIEW-ravine-mid"
+   "sameAs": "oy-VIEW-ravine-low"
   },
   {
    "id": "oy-VIEW-ravine-mid",
@@ -8633,7 +8633,8 @@
      "what": "кроп 16:9 снизу: горизонт 0,25 → 0,305 (п. 11), ручей у нижнего края по центру (x 0,45–0,56); без апскейла, мастер 2240 px"
     }
    ],
-   "source": "manifest-oy.json"
+   "source": "manifest-oy.json",
+   "sameAs": "oy-VIEW-ravine-low"
   },
   {
    "id": "oy-VIEW-ravine-low",
@@ -8729,8 +8730,7 @@
      "what": "кроп 16:9 сверху: скрытый горизонт (просвет дымки над склоном, L max в центре на 0,41–0,47) → ≈ 0,34; без апскейла, мастер 2400 px"
     }
    ],
-   "source": "manifest-oy.json",
-   "sameAs": "oy-VIEW-ravine-mid"
+   "source": "manifest-oy.json"
   },
   {
    "id": "oy-VIEW-park-high",
