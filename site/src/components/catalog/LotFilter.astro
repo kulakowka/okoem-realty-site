@@ -63,6 +63,8 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
           type="button"
           commandfor="filters"
           command="show-modal"
+          aria-haspopup="dialog"
+          aria-expanded="false"
           value={b.value}
         >
           {b.label}
@@ -71,7 +73,7 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
         </button>
       ))}
       {/* [Ещё · {n}] [Вид дальше 5 км] — порядок 20 §20.8.1 */}
-      <button class="flt-bar__btn flt-bar__all" type="button" commandfor="filters" command="show-modal" value="">
+      <button class="flt-bar__btn flt-bar__all" type="button" commandfor="filters" command="show-modal" aria-haspopup="dialog" value="">
         <Icon name="sliders-horizontal" />
         Ещё<span class="vh"> фильтры</span>
         <span class="flt-bar__all-n num" />
@@ -110,8 +112,10 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
         <button class="btn btn--tertiary flt-reset" type="button">
           Сбросить
         </button>
-        {/* submit формы (Enter в поле — тот же «Показать»); пока форма не вставлена — команда close шторки */}
-        <button class="btn btn--primary btn--l flt-show" type="submit" form={FORM} commandfor="filters" command="close">
+        {/* не submit: нативная отправка GET до движка теряла фильтр (медленная сеть, ревью сайта r1 functional P1-1), а
+            command у submit Chrome игнорирует с предупреждением (perf-a11y P2-8). До движка — команда close (= «Показать»,
+            движок применит изменённые поля); с ним — sheet.ts: закрытие кадром после нажатия (LoAF), Enter в поле — то же */}
+        <button class="btn btn--primary btn--l flt-show" type="button" commandfor="filters" command="close">
           Показать <span class="flt-show__n num">{m.found}</span>
           <span class="flt-show__w">{pluralForm(m.found, forms)}</span>
         </button>
@@ -139,13 +143,6 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
       </span>
     </label>
   </div>
-  {m.houses.length > 0 && (
-    <p class="flt-th container">
-      {m.houses.map((h) => (
-        <a href={h.href}>{tp(`Ещё ${h.n} ${pluralForm(h.n, FORMS.townhouse)} — в ЖК «${h.zhk.name}»`)}</a>
-      ))}
-    </p>
-  )}
   <div class="flt-applied container" hidden>
     <ul class="flt-applied__list" role="list" aria-label="Применённые фильтры"></ul>
     <button class="btn btn--tertiary btn--s flt-applied__reset" type="button">
@@ -186,6 +183,15 @@ const proto = cardOf(m.first[0] as NonNullable<(typeof m.first)[number]>);
         </>
       ))}
     </ol>
+    {/* «Ещё 2 таунхауса — в ЖК …» — под выдачей, а не над первой карточкой: на телефоне строка стоила первой карточке
+        36 px 1Э (ревью сайта r1 mobile P1-5, business 3); render.ts прячет её при фильтрах */}
+    {m.houses.length > 0 && (
+      <p class="flt-th">
+        {m.houses.map((h) => (
+          <a href={h.href}>{tp(`Ещё ${h.n} ${pluralForm(h.n, FORMS.townhouse)} — в ЖК «${h.zhk.name}»`)}</a>
+        ))}
+      </p>
+    )}
     {/* «Пусто» (20 §20.8.4) — <template>: движок вставляет его при пустой выдаче (render.ts); скрытым в DOM он стоил
         14 узлов каждой выдаче (бюджет 1 400, §6.1; ревью r3 perf P2-4) */}
     <template id="tpl-cat-empty">

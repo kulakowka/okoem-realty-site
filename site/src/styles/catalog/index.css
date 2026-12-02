@@ -120,16 +120,15 @@
     .cat-results .lot-card--tile {
       grid-template-columns: 88px minmax(0, 1fr);
     }
-    /* < 390 вторая строка заголовка доходит до края колонки — под ♡ (нажатое — тёмный круг 40 px у угла, ревью final
-       design P2-2). Распорка на две строки дала бы три строки заголовка; вместо неё ♡ 36 (цель 44 — полем ::before) у
-       самого угла и заголовок на 4 px ниже: круг кончается выше букв второй строки */
+    /* < 390 вторая строка заголовка доходит до края колонки — под ♡ (нажатое — тёмный круг у угла, ревью final design
+       P2-2). Распорка на две строки дала бы три строки заголовка; вместо неё ♡ у самого угла и заголовок на 6 px ниже:
+       круг 40 (зона 48 — полем ::before, 30 §30.9.2; было 36/44 — ревью сайта r1 mobile P2-6) кончается в пустом
+       межстрочье над буквами второй строки */
     .cat-results .lot-card--tile .lot-card__fav {
       inset: 2px 2px auto auto;
-      inline-size: 36px;
-      block-size: 36px;
     }
     .cat-results .lot-card--tile .lot-card__h {
-      margin-block-start: 4px;
+      margin-block-start: 6px;
     }
     .cat-results .lot-card--tile .lot-card__plan {
       inline-size: 88px;
@@ -155,12 +154,8 @@
   .cat-results--zk .lot-card__plan {
     background: var(--zhk-tint);
   }
-  /* имя ЖК — антиквой (30 §30.1 п. 4: «Антиква — витрина: имена ЖК»), строка места крупнее строки вида и срока
-     (ревью r1 design P2-13) */
-  .cat-results--zk .lot-card__place {
-    font: 400 0.9375rem/1.375rem var(--font-serif);
-    letter-spacing: 0.01em;
-  }
+  /* строка места — Onest 14/20, как у карточки T04 и в 30 §30.9.2: SS4 (opsz 48) 15 px на мелком кегле хрупок (ревью
+     сайта r1 desktop P2-9); чей лот — маркер под-темы ЖК */
   .cat-results--zk .lot-card__place::before {
     content: '';
     display: inline-block;
@@ -268,8 +263,9 @@
   }
 
   /* ── Полоса фильтров (20 §20.8.1, D91 п. 4): < 64em — 2–3 кнопки, ≥ 64em — + площадь, срок, вид, «Все» ── */
+  /* < 64em — 48 (кнопки 44 + 4): ритм 12 до неё и до «Найдено» дают hero и строка «Найдено» (1Э М) */
   .flt-bar {
-    padding-block: var(--space-1) var(--space-2);
+    padding-block: 0 var(--space-1);
   }
   .flt-bar__row {
     display: flex;
@@ -472,8 +468,8 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    min-block-size: 68px;
-    padding-block: var(--space-3);
+    min-block-size: 64px;
+    padding-block: var(--space-2) var(--space-3);
   }
   .flt-found {
     flex: none;
@@ -509,6 +505,13 @@
     font-size: 0.875rem;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* касание — 16 px: мельче iOS Safari приближает страницу при фокусе поля и оставляет её увеличенной (ревью сайта r1
+     mobile P1-6); max() — не меньше кегля страницы */
+  @media (pointer: coarse) {
+    .flt-sort__box .flt-sort__sel {
+      font-size: max(16px, 1em);
+    }
   }
   /* ширина select — по выбранному пункту, а не по самому длинному («Сначала высокие этажи») */
   @supports (field-sizing: content) {
@@ -578,13 +581,9 @@
     .flt-bar__all {
       margin-inline-start: 0;
     }
-    /* ссылка «Ещё N таунхаусов» — вплотную под кнопками полосы, но не на них (цель 24, axe target-size) */
+    /* плитки — под кнопками полосы (строка «Ещё N таунхаусов» — под выдачей): цена первого ряда — в 1Э 1280 × 800 */
     .flt > .flt-bar {
-      padding-block-end: var(--space-1);
-    }
-    /* ритм 13 / 16 до полосы и плиток (было 5 / 12, ревью final design P2-5); цена первого ряда — в 1Э 1280 × 800 */
-    .flt > .flt-th {
-      margin-block: var(--space-1) var(--space-4);
+      padding-block-end: var(--space-4);
     }
   }
   @media (width < 37.5em) {
@@ -606,7 +605,7 @@
     }
   }
   .flt-th {
-    margin-block: calc(-1 * var(--space-2)) var(--space-3);
+    margin-block: var(--space-5) 0;
     font: 400 0.875rem/1.25rem var(--font-sans);
   }
   /* цели ≥ 24 (D102 п. 2): ссылки-строки 18–21 px */
@@ -624,6 +623,25 @@
   }
   .flt-applied[hidden] {
     display: none;
+  }
+  /* < 64em — одной строкой с прокруткой вбок, как полоса: два-три чипа и «Сбросить всё» второй строкой отнимали у
+     первой карточки T15q 44 px 1Э (ревью сайта r1 mobile P1-5); поле 8 px сверху — под кольцо фокуса */
+  @media (width < 64em) {
+    .flt-applied {
+      flex-wrap: nowrap;
+      inline-size: auto;
+      margin-block-start: -8px;
+      padding: 8px var(--page-margin) var(--space-3);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .flt-applied > *,
+    .flt-applied__list > * {
+      flex: none;
+    }
+    .flt-applied__list {
+      flex-wrap: nowrap;
+    }
   }
   .flt-applied__list {
     display: flex;
@@ -950,6 +968,18 @@
   }
   .cat-plans > * {
     scroll-snap-align: start;
+  }
+  /* ≥ 64em — сетка с переносом: мышью ленту без стрелок не долистать, 5-я карточка на 1280 обрезалась краем (ревью
+     сайта r1 desktop P2-18) */
+  @media (width >= 64em) {
+    .cat-plans {
+      grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+      grid-auto-flow: row;
+      margin-inline: 0;
+      padding: 0;
+      overflow: visible;
+      scroll-snap-type: none;
+    }
   }
   /* ЖК T15 (4 карточки): 1 · 2 × 2 · 4 в ряд — без пустой колонки и «3 + 1» (ревью r1 design P1-3) */
   .cat-zhk {

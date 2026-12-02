@@ -487,11 +487,31 @@
       background: var(--color-bg);
     }
   }
+  /* ≥ 64em — колонки на всю ширину и план 224 × 196 (было 80 px и таблица 750 из 1 312 — ревью сайта r1 desktop P2-26).
+     Шапка липнет со сдвигом вверх на высоту плана (--cmp-hide): план уезжает под шапку сайта, а название, цена и ✕
+     остаются — липкая часть та же, что с планом 96 (30 §30.9.3); её высоту compare-view.ts пишет в --sticky-extra */
   @media (width >= 64em) {
+    .cmp__t {
+      --cmp-hide: 208px;
+    }
+    .cmp__t:is(.cmp__t--2, .cmp__t--3) {
+      max-inline-size: none;
+    }
     .cmp__t thead :is(th, td) {
       position: sticky;
-      inset-block-start: var(--header-h);
+      inset-block-start: calc(var(--header-h) - var(--cmp-hide));
       z-index: var(--z-sticky);
+    }
+    .cmp__t thead .cmp__plan {
+      inline-size: min(224px, 100%);
+      block-size: 196px;
+      aspect-ratio: auto;
+    }
+    .cmp__h .cmp__x {
+      inset-block-start: calc(var(--cmp-hide) - var(--space-2));
+    }
+    .cmp__h .cmp__a {
+      padding-inline-end: var(--space-9);
     }
   }
   /* < 37.5em — две колонки, признак строкой над значениями (роли таблицы ставит движок) */

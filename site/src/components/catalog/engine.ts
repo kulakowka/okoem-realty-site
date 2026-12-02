@@ -115,7 +115,10 @@ export function start(root: LotFilter) {
     u: null,
     flats: (n) => `${n} ${plural(n, forms)}`,
     scope: () => (c.data ? (cfg.z ? c.data.items.filter((it) => it.zhk === cfg.z) : c.data.items) : []),
-    results: () => (c.data ? ordered(select(c.scope(), c.s, c.data.promos), c.s.sort === 'proj' ? cfg.rr : null, PAGE / 4) : []),
+    // «По проектам» — круг ЖК только без фильтров (D139 п. 2); с фильтрами — по цене (D91 п. 4, ревью сайта r1
+    // functional P2-2): proj сортирует ценой, подпись select ставит оболочка (lot-filter.ts)
+    results: () =>
+      c.data ? ordered(select(c.scope(), c.s, c.data.promos), c.s.sort === 'proj' && c.pristine() ? cfg.rr : null, PAGE / 4) : [],
     url: () => {
       const q = c.u?.search(c.s, pc);
       return q ? `${path}?${q}` : path;

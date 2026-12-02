@@ -105,6 +105,26 @@ class LotFilter extends HTMLElement {
       go();
     });
     if (chess) return;
+    // после перерисовки — по чипам «Применённые» (их value — группа): «Ещё · {n}» — группы вне полосы (20 §20.8.1);
+    // «Фильтры · {n}» кнопки бара core (SPEC §1.2 А, ревью сайта r1 mobile P2-2); «Ещё 2 таунхауса» — только без
+    // фильтров (про выдачу SSR); сортировка — с фильтрами «По проектам» нет, порядок и подпись — «Сначала дешевле»
+    // (D139 п. 2, D91 п. 4, functional P2-2). В оболочке, а не в виде выдачи: граф движка — у потолка D127
+    this.addEventListener('lot-filter:render', () => {
+      const on = [...this.querySelectorAll<HTMLButtonElement>('.flt-x')].map((b) => b.value);
+      const n = on.length;
+      const bar = [...this.querySelectorAll<HTMLButtonElement>('.flt-bar__g')].map((b) => b.value);
+      const rest = on.filter((g) => !bar.includes(g)).length;
+      for (const x of this.querySelectorAll('.flt-bar__all-n')) x.textContent = rest ? ` · ${rest}` : '';
+      for (const b of document.querySelectorAll<HTMLElement>('.bar__cta[commandfor="filters"]'))
+        b.textContent = b.ariaLabel = n ? `Фильтры · ${n}` : 'Фильтры';
+      const th = this.querySelector<HTMLElement>('.flt-th');
+      if (th) th.hidden = n > 0;
+      const sel = this.querySelector<HTMLSelectElement>('.flt-sort__sel');
+      const pj = sel?.querySelector<HTMLOptionElement>('[value="proj"]');
+      if (!sel || !pj) return;
+      pj.disabled = n > 0;
+      if (n && sel.value === 'proj') sel.value = 'price-asc';
+    });
     // сортировку выбрали до подключения оболочки (L1 будит её по idle): событие ушло мимо — поле уже не SSR, остров
     // читает его при подключении (D126) и будит движок
     const sort = this.querySelector<HTMLSelectElement>('.flt-sort__sel');
@@ -118,6 +138,21 @@ class LotFilter extends HTMLElement {
     // отдельным кадром после вычисления модулей движка (ждём его ≤ 150 мс: на медленной сети форма не ждёт);
     // запись состояния и фасеты — ещё кадром позже (engine.ts ждёт события lot-filter:form)
     const sheet = this.querySelector('dialog');
+    // «Показать» и Enter в поле — закрыть шторку (любое закрытие = «Показать», D91 п. 2). Кнопка — не submit: нативная
+    // отправка GET до движка теряла фильтр (ревью сайта r1 functional P1-1), команда у submit — предупреждение Chrome
+    // (perf-a11y P2-8). До движка закрывает её команда close (движок применит изменённые поля); с движком — кадром
+    // после нажатия, а не в нём: close() модального <dialog> снимает inert — пересчёт стиля всей страницы (LoAF ≤ 50,
+    // ревью r3 perf P1-2). Нативной отправки формы нет вовсе
+    const show = (e: Event) => {
+      e.preventDefault();
+      void afterPaint().then(() => sheet?.close());
+    };
+    this.addEventListener('submit', show);
+    this.addEventListener('click', (e) => this.#ready && (e.target as Element).closest('.flt-show') && show(e));
+    this.addEventListener('keydown', (e) => {
+      const t = e.target as HTMLInputElement;
+      if (e.key === 'Enter' && t.type === 'text' && sheet?.contains(t)) show(e);
+    });
     const tpl = this.querySelector<HTMLTemplateElement>('#tpl-filters');
     let focused = false; // фокус на легенду — один раз за открытие (showModal уже поставил его на ✕)
     const fill = () => {
