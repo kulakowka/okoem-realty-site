@@ -3,6 +3,33 @@
 > Главная, портфель, ЖК, локация, галерея, документы, стройка (SPEC §7.2). Порт — 4405, `astro dev` — 4305. Ядро — SPEC §6, §7.3; модули 20 (§20.3–20.7), 30 (§30.9.1, §30.13), 40 (§40.4–40.6, §40.9), 50 §50.8, 70.
 > Этап 1 из 3 (03.11.2026): **ZhkCard × 5, T01, T02, спайк h.** Этап 2 из 3 (03.11.2026): **T03 × 3 варианта (sale, built, presale), T12, T13 + `<gallery-view>`, `GalleryStrip`.** Этап 3 из 3 (03.11.2026): **T11, T24 «Ход строительства», T14, `/dokumenty/` «Документы» + финальный accept.**
 
+## Интеграция r2 (02.12.2026, фаза 2, SPEC §7.4) — `dates.spec` мега-меню, кольцо B03 presale, длина на 360
+
+Задача — пункты complex из `docs/reviews/integration-r2.md`. Незакоммиченного не было; `git merge main` — fast-forward до `e8c7e59` (все 12 зон, core D138/D143 в `main`). Код — `89b5239`.
+
+| Пункт | Итог |
+|---|---|
+| e2e `dates.spec` — «Старт продаж · 14 ноября» в `<template>` мега-меню без `[data-before]` (`ZhkCard menu`) | ✅ `pageDated()` снят: D138 core в `main` — `Base` кладёт `salesStarts()`, `chipStarts()`, `offerEnds()` в даты **каждой** страницы, поэтому `ZhkCard` рисует пару D83 и чип у всех вариантов на любой странице (мега-меню, `compact` на T15, T22, `/o-kompanii/`, «О ЖК» лота). `dates.spec` chromium-1440 на сборке зоны: строки в `<template>` нет; осталось 1 ✗ стадии — `/karta-sayta/` `p.site-map__note` (**core**, пара D83 на карте сайта) и 6 ✗ `[data-after="2026-11-14"] скрыт` на T03:vl, T07:presale — `div.lead__ctx[hidden]` convert (**qa-gates**, методика `fuse`, r2) |
+| e2e `keyboard` T03:vl 412 — кольцо `a.u-stretch` `PlanCard` срезано `ul.zhk-apt__plans` справа 88/17 px | ✅ Причина: ссылка-заголовок частично за краем полосы — Chrome по Tab её не докручивает, а зонд после `blur()` возвращал snap к началу соседней плитки. Кольцо теперь у плитки (`li:has(.u-stretch:focus-visible)` — 2 + 5, как `.lot-card` catalog), у ссылки своего нет; полоса — `.u-track` (track-focus каркаса ведёт ленту к плитке в фокусе); поле 6 → 8 px под кольцо плитки. `keyboard` T03:vl — 412 ✓, 1440 chromium и webkit ✓ (и T01, T02) |
+| layout `[page-length]` 360 (D131) | ◐ **своё сжато ещё на −191, остаток — buy, convert и D ядра.** Кадр аэросъёмки B04 «Концепция» < 37.5em — `~3x2` вместо `~4x5` (30 §30.9.4 держит 4:5 за интерьером и двором; у панорамы 16:9 вырез 4:5 был узким): −191 на каждой T03. Запас буквы у своих блоков T01 — ≈ −200 (плитки подборок, строки «Где мы строим»), ворота он не закрывает. Просьбы: buy — шаги эскроу < 37.5em полосой (`section.escrow` 626 → ≤ 280); convert — B14 без кадра офиса 3:2 (1 344 → ≤ 1 150); core — D по норме T01 (письма 02.12) |
+| Обёртка `.zhk-b14` (D143) | ✅ снята: `.surface--dark --color-text-2: var(--night-muted)` core в `main`; 4 `div` и правило — из T03, T12–T14 |
+
+**Длина, 360 × 640 после прокрутки** (сборка зоны = `main` `e8c7e59` + `89b5239`):
+
+| Страница | r2 (`main`) → стало | норма | чужое в длине |
+|---|---|---|---|
+| T01 | 17 174 → **17 174** | 15 500 ✗ +11 % | футер 1 760, `BuyBlock` ≈ 1 450, B14 1 323, B17 578, B18 905, B16 933 |
+| T03 ТЗ | 17 232 → **17 041** | 16 500 ✗ +541 | футер 1 760, `BuyBlock` 1 004 (эскроу 626), B14 1 344 |
+| T03 ОЯ | 16 987 → **16 795** | ✗ +295 | то же |
+| T03 ВЛ | 16 413 → **16 226** | ✓ | B14 `waitlist` 1 496 |
+| T03 СГ · СЛ | 15 645 · 15 226 → **15 453 · 15 035** | ✓ | — |
+
+С просьбами buy (≈ −350) и convert (≈ −200): ТЗ ≈ 16 490, ОЯ ≈ 16 250 ✓; T01 ≈ 16 620 — только D (варианты в `inbox/core.md`: норма T01 ≤ 17 000, отклонения подборок полосой и `feature ~3x2`, футер плотнее).
+
+Проверки: `astro check` 0/0/0; vitest `src/components/zhk` 6 файлов · 143 ✓, `budget-presets.test` media 110 ✓; stylelint и `lint-styles` чисто (первый accept поймал `[css-owner]` — класс core `.u-stretch` в селекторе кольца, → `a`, `ac23bfb`); `zone-guard` ✓ (12 файлов, `TODO(` 0). Глазами: «Концепция» ТЗ и ВЛ на 360 (3:2), полоса B03 ВЛ на 412 (кольцо плитки целиком после Tab).
+
+**accept `ac23bfb`** ❌ — единственный красный до шага 4: `budget [frame] L2 core ≈ 2,62 КБ > 2,6` (**core**, r2); шаги 2–4 прочие зелёные (`unit` 4 848 из 4 856, `html-validate` 843, `ad-area`, `contract` dist, `link-graph`). Дальше прогон не шёл — `layout` и `overflow-360` дозапущены на той же сборке (`verify --zone complex --only layout,overflow-360 --keep-going`): `overflow-360` ✓ (104); `layout` ✗ 72 — своё только `[page-length]` T01 17 174, ТЗ 17 041, ОЯ 16 795 (цифры гейта = замер выше); прочее чужое: `[motion-1e]` 64 (**plans**), `[cta]` 3 (**lot**, hero T07), `[page-length]` T08 СГ 11 062 × 2 (**lot**). e2e зоны (`BASE_URL` сборки зоны): `keyboard` T01, T02, T03:vl — chromium-412, chromium-1440, webkit-1440 ✓ (14); `dates.spec` chromium-1440 — 18 ✓, 7 ✗ чужих (выше).
+
 ## Интеграция r1 (26.11.2026, фаза 2, SPEC §7.4) — длина на 360, метки `TODO(core)`, Dz hero T02, инлайн T01, ящик
 
 Задача — пункты complex из `docs/reviews/integration-r1.md`. `git merge main` — fast-forward до `fbe144c` (незакоммиченного не было, `$generated` не тронут); после остановки по лимиту (13:45) — `Already up to date` (`main` = `fbe144c`: зоны правят r1 в ветках, синков ещё нет). Код — `308db55` (длина), `0e38930` (остальное).
@@ -642,3 +669,7 @@ node scripts/zone-guard.mjs complex
 - accept 2026-11-26 11:02 · `308db55` · verify --zone complex: ❌ красный (dist-report/verify.md)
 
 - accept 2026-11-26 13:07 · `0e38930` · verify --zone complex: ❌ красный (dist-report/verify.md) — шаг 2: ✗ `lint-styles` × 4 (`lot.css?url` — `URL_CSS` qa, D129) и ✗ `unit` × 3 (`ad-area.test` × 2, `first-screen.test` — тесты qa на живом `pending`); оба — методика qa из сортировки r1, своего красного нет (`check` 0/0/0, `contrast`, `zone-guard` TODO 0, `contract`). Дальше verify не идёт — `--keep-going` в очереди семафора (все 3 слота заняты прогонами зон ≥ 1 ч)
+
+- accept 2026-12-02 07:12 · `89b5239` · verify --zone complex: ❌ красный (dist-report/verify.md) — шаг 2: ✗ `lint-styles [css-owner]` `.u-stretch` (класс core) в селекторе кольца плитки B03 → `a` (`ac23bfb`); дальше шага 2 прогон не шёл
+
+- accept 2026-12-02 07:30 · `ac23bfb` · verify --zone complex: ❌ красный (dist-report/verify.md)

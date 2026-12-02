@@ -501,6 +501,9 @@ describe('пресеты мест: sizes по раскладке и ряды ш�
     expect(one.sources.at(-1)?.widths).toEqual([540, 720, 1080, 1440]);
     expect(pair.sources.at(-1)?.widths).toEqual([540, 720, 1080, 1440]);
     expect(one.sources[0]?.widths).toEqual([540, 720, 1080]);
+    // < 37.5em: двор — ~4x5, аэросъёмка «Концепции» — ~3x2 (30 §30.9.4: 4:5 — интерьер и двор; D131, интеграция r2)
+    expect(one.sources[0]?.crop).toBe('4x5');
+    expect(textPreset(manifest, 'tz-AER', 1, 0).sources[0]?.crop).toBe('3x2');
     expect(slot(textSizes(1, 0), 768)).toBeCloseTo((768 - 84) / 2, 0);
     expect(slot(textSizes(1, 0), 700)).toBe(700 - 64);
     expect(slot(textSizes(1, 0), 1366)).toBeCloseTo(((1366 - 152) * 7) / 12, 0);

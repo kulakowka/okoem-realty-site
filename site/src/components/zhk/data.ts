@@ -8,7 +8,7 @@ import { areaRange, fromMln, km, NBSP, quarterText } from '~/lib/format';
 import { FORMS, plural } from '~/lib/plural';
 import { locationPins } from '~/lib/plan/location';
 import { facetLabel, published, type Pub } from '~/lib/published';
-import { match, url } from '~/lib/routes';
+import { url } from '~/lib/routes';
 import { ZHK } from '../layout/chrome-data';
 import type { Band, FinishId, LotView, ProjectId, SaleState, ViewId, ZhkView } from '~/types/catalog';
 
@@ -338,15 +338,6 @@ export const offerEnds = (): string[] => [...new Set(portfolioChips().map((c) =>
 export const chipStarts = (): string[] => [...new Set(portfolioChips().flatMap((c) => (c.before ? [c.start] : [])))].sort();
 /** Старты продаж presale-ЖК портфеля — Base dates.start (бейдж-ссылка hero, B14) */
 export const salesStarts = (): string[] => portfolio().flatMap((z) => (z.saleState === 'presale' && z.salesStart ? [z.salesStart] : []));
-/**
- * Шаблоны, чьи страницы кладут даты карточек ЖК в Base dates — `salesStarts()`, `chipStarts()`, `offerEnds()`: T01, T02,
- * T03. Там `ZhkCard` рисует бейдж «Старт продаж» парой D83 и чип акции (он прячется после end). На прочих страницах
- * (мега-меню каркаса, `compact` на T15, T22, `/o-kompanii/`) этих дат в `<html data-start/end>` нет, и пара или чип дали
- * бы `[fuse]` — бейдж одной версией, без чипа. Пропа `dated` нет (D138): когда `Base` положит даты на каждой странице
- * (D138, core), здесь — `true` для всех путей
- */
-const DATED_T: ReadonlySet<string> = new Set(['T01', 'T02', 'T03']);
-export const pageDated = (path: string): boolean => DATED_T.has(match(path)?.route.t ?? '');
 
 // ── Срок ввода по очередям (70 §70.7: срок по проектной декларации — у очереди, ревью r2 spec P1-2) ──
 

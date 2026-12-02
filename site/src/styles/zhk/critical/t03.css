@@ -183,6 +183,20 @@
   .zhk-apt__legal {
     margin-block-start: var(--space-6);
   }
+  /* PlanCard B03: кольцо фокуса — у всей плитки (как .lot-card catalog), не у ссылки-заголовка (единственная ссылка
+     плитки, растяжка): в полосе < 37.5em она частью за краем ленты, и её кольцо срезал overflow справа (интеграция r2,
+     keyboard 412). Ленту к плитке в фокусе ведёт track-focus каркаса (.u-track) */
+  .zhk-apt__plans > li {
+    border-radius: var(--r-card);
+  }
+  .zhk-apt__plans a:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  .zhk-apt__plans > li:has(a:focus-visible) {
+    outline: 2px solid var(--chalk-0);
+    box-shadow: 0 0 0 5px var(--ink-900);
+  }
   @media (hover: hover) and (pointer: fine) {
     .zhk-apt__row:hover .zhk-apt__type {
       color: var(--zhk-fg);
@@ -339,11 +353,12 @@
       display: none;
     }
     /* B03 presale: 6 PlanCard — snap-полосой, как прочие ряды карточек T03 (D131: сеткой 2 × 3 блок ВЛ 1 338 px, полосой
-       ≈ 900); видны полторы карточки — ряд читается как прокручиваемый. При фокусе snap снят (30 §30.6) */
+       ≈ 900); видны полторы карточки — ряд читается как прокручиваемый. При фокусе snap снят (30 §30.6); поле 8 px —
+       под кольцо плитки 2 + 5 */
     ul.zhk-apt__plans {
       display: flex;
       margin-inline: calc(-1 * var(--page-margin));
-      padding: 6px var(--page-margin);
+      padding: 8px var(--page-margin);
       overflow-x: auto;
       scroll-snap-type: x mandatory;
       scroll-padding-inline: var(--page-margin);

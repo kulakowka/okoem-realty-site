@@ -23,7 +23,6 @@ import {
   namePrep,
   natureFact,
   offerEnds,
-  pageDated,
   passportOf,
   portfolio,
   portfolioOrder,
@@ -197,11 +196,6 @@ describe('подборки и ссылки', () => {
       expect(offerEnds()).toContain(c.end);
       if (c.before) expect(chipStarts()).toContain(c.start);
     }
-  });
-  test('пара D83 и чип — только на T01, T02, T03: их Base dates несут даты карточек (D138, [fuse])', () => {
-    for (const p of ['/', '/zhk/', '/zhk/tihiy-zaton/', '/zhk/vysokiy-lug/']) expect(pageDated(p), p).toBe(true);
-    for (const p of ['/zhk/tihiy-zaton/galereya/', '/novosti/', '/o-kompanii/', '/kvartiry/', '/hod-stroitelstva/'])
-      expect(pageDated(p), p).toBe(false);
   });
   test('чип акции (D83, 70 §70.6.4 п. 2): идущая — «до …», не начавшаяся — пара «с …» / «до …»', () => {
     const asOf = getCatalog().asOf;
