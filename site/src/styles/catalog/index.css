@@ -720,10 +720,13 @@
     min-inline-size: 0;
     padding-block: var(--space-2) var(--space-6);
   }
+  /* поле снизу — не меньше зоны индикатора «домой» iPhone (viewport-fit=cover), как .sheet__foot кита (ревью сайта r1
+     mobile P1-1, письмо core) */
   .flt-sheet__foot {
     display: flex;
     align-items: center;
     gap: var(--space-3);
+    padding-block-end: max(var(--space-3), env(safe-area-inset-bottom));
     border-block-start: 1px solid var(--chalk-300);
   }
   /* «Показать 236 квартир» сжимается: кнопка — inline-flex из двух частей (текст и число), переносится между ними,
@@ -772,6 +775,9 @@
     /* панель на всю высоту: тело прокручивается, шапка и «Показать» на месте (у core .sheet__in — без предела) */
     .flt-sheet > * {
       max-block-size: 100dvh;
+    }
+    .flt-sheet__foot {
+      padding-block-end: max(var(--space-5), env(safe-area-inset-bottom));
     }
   }
   .flt-form {

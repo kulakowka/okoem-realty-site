@@ -104,7 +104,12 @@ class LotFilter extends HTMLElement {
       this.touched.set(t, t.type === 'checkbox' ? t.checked : t.value);
       go();
     });
-    if (chess) return;
+    // шахматка с «?» (заход, перезагрузка, «назад» без bfcache): L1 подняла оболочку по html.q — движок сам прочтёт
+    // query (chessFrom) и покрасит ячейки (ревью сайта r1 functional P1-3, письмо lot)
+    if (chess) {
+      if (document.documentElement.classList.contains('q')) go();
+      return;
+    }
     // после перерисовки — по чипам «Применённые» (их value — группа): «Ещё · {n}» — группы вне полосы (20 §20.8.1);
     // «Фильтры · {n}» кнопки бара core (SPEC §1.2 А, ревью сайта r1 mobile P2-2); «Ещё 2 таунхауса» — только без
     // фильтров (про выдачу SSR); сортировка — с фильтрами «По проектам» нет, порядок и подпись — «Сначала дешевле»
