@@ -14,10 +14,11 @@ export const DIALOG_VIEWPORTS = /** @type {const} */ ([
 export const CTA_GAP = 16;
 export const COORD_TOL = 24;
 /**
- * [page-length] 20 §20.25 п. 11 (§20.5, §20.7, §20.10.2; D131): длина документа с футером на 360 — главная ≤ 15 500 px,
- * ЖК ≤ 16 500, лот ≤ 11 000 (с боевым <Raschet>). Окно — М 360 × 640 (20, вступление); мера — после прокрутки до конца
+ * [page-length] 20 §20.25 п. 11 (§20.5, §20.7, §20.10.2; D131, D145): длина документа с футером на 360 — главная и ЖК
+ * ≤ 18 000 px (D145: с боевыми блоками соседей), лот ≤ 11 000 (с боевым <Raschet>). Окно — М 360 × 640 (20, вступление);
+ * мера — после прокрутки до конца
  */
-export const PAGE_LENGTH = /** @type {Readonly<Record<string, number>>} */ ({ T01: 15_500, T03: 16_500, T08: 11_000, T08t: 11_000 });
+export const PAGE_LENGTH = /** @type {Readonly<Record<string, number>>} */ ({ T01: 18_000, T03: 18_000, T08: 11_000, T08t: 11_000 });
 export const LENGTH_VIEWPORT = /** @type {const} */ ([360, 640]);
 /** Лот: цена в 1Э или в баре (D98 п. 4); Dz «сразу после цены» (D89 п. 7) */
 export const LOT = new Set(['T07', 'T08', 'T08t']);
