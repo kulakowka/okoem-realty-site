@@ -6,6 +6,8 @@
 //   node scripts/seo/epoch.mjs --print                  эпоха open/prod: lock или ANCHOR
 //   node scripts/seo/epoch.mjs --write YYYY-MM-DD [--apply]
 //        пишет lock; T16 sdacha-*, которых на новой эпохе нет, — в отчёт, с --apply — в lifecycle.json (301 → /kvartiry/)
+//   node scripts/seo/epoch.mjs --deploy [--today YYYY-MM-DD]
+//        страж deploy-demo.sh (open): эпоха не старше 7 дней и ни один старт продаж presale на ней ещё не наступил
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +29,36 @@ export function epochErrors(v, today = todayMsk()) {
     ...(v < ANCHOR ? [`[epoch] ${v} раньше ANCHOR ${ANCHOR}`] : []),
     ...(v > today ? [`[epoch] ${v} в будущем (сегодня ${today})`] : []),
   ];
+}
+
+/** Сколько дней эпоха open может отставать от дня деплоя (ревью r1 business P1-1) */
+export const MAX_AGE = 7;
+
+/**
+ * Страж деплоя open (ревью r1 business P1-1): сайт смотрят в день деплоя, а даты легенды стоят на эпохе — «цены на 1 ноября»
+ * в декабре, стройка «обновлена» на 38 дней раньше, а предохранитель L0 (D83) уже переключил presale ВЛ в «Продажи
+ * открыты» без квартир. Ошибка — если эпоха старше MAX_AGE дней или старт продаж presale-очереди (даты на эпохе) ≤ сегодня
+ */
+export function deployErrors(epoch, today, starts) {
+  const errors = epochErrors(epoch, today);
+  const age = Math.round((Date.parse(today) - Date.parse(epoch)) / 864e5);
+  const fix = `re-anchor: node scripts/seo/epoch.mjs --write ${today} --apply, затем LEGEND_EPOCH=${today} node scripts/seo-lock.mjs --write и коммит «re-anchor» (D7, D79)`;
+  if (!errors.length && age > MAX_AGE) errors.push(`[epoch] эпоха ${epoch} старше ${MAX_AGE} дней (сегодня ${today}, ${age} дн.) — ${fix}`);
+  for (const d of starts.filter((x) => x <= today))
+    errors.push(`[epoch] старт продаж presale ${d} (на эпохе ${epoch}) уже наступил: L0 покажет «Продажи открыты» без квартир — ${fix}`);
+  return errors;
+}
+
+/** Старты продаж presale-очередей на эпохе (даты легенды) — отдельным процессом, как pathsAt */
+export function presaleStartsAt(epoch) {
+  const code = `const { getCatalog } = await import(${JSON.stringify(`${SITE}src/lib/catalog/load.ts`)});
+    console.log(JSON.stringify(getCatalog().phases.filter((p) => p.saleState === 'presale' && p.salesStart).map((p) => p.salesStart)));`;
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', code], {
+    cwd: SITE,
+    env: { ...process.env, LEGEND_EPOCH: epoch, INDEXING_MODE: 'open', OKOEM_SITE_DIR: SITE },
+    encoding: 'utf8',
+  });
+  return JSON.parse(out.trim().split('\n').at(-1));
 }
 
 const LANDING = ['T05', 'T05t', 'T16'];
@@ -73,6 +105,14 @@ if (import.meta.main) {
     for (const e of errors) console.log(`✗ ${e}`);
     console.log(errors.length ? '' : lock ? `[epoch] ✓ ${lock}` : '[epoch] lock нет — эпоха не прибита (open/prod — ANCHOR)');
     process.exitCode = errors.length ? 1 : 0;
+  } else if (argv.includes('--deploy')) {
+    const at = argv.indexOf('--today');
+    const today = at >= 0 ? (argv[at + 1] ?? '') : todayMsk();
+    const epoch = lock || ANCHOR;
+    const errors = deployErrors(epoch, today, presaleStartsAt(epoch));
+    for (const e of errors) console.log(`✗ ${e}`);
+    if (!errors.length) console.log(`[epoch] ✓ деплой: эпоха ${epoch}, сегодня ${today}, старты presale впереди`);
+    process.exitCode = errors.length ? 1 : 0;
   } else if (argv.includes('--write')) {
     const v = argv[argv.indexOf('--write') + 1] ?? '';
     const errors = epochErrors(v);
@@ -94,7 +134,7 @@ if (import.meta.main) {
     console.log(
       readFileSync(fileURLToPath(import.meta.url), 'utf8')
         .split('\n')
-        .slice(1, 8)
+        .slice(1, 10)
         .join('\n'),
     );
     process.exitCode = 2;

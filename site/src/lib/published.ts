@@ -566,6 +566,8 @@ export interface PageCtx {
   faq?: FaqItem[];
   /** JPEG 1440w кадров для JSON-LD (страница отдаёт из lib/images, D95): ЖК — EXT, AER, YARD; статья — обложка */
   images?: string[];
+  /** Кадры галереи T13 для `ImageGallery.image` (ревью r1 seo № 11): JPEG 1440w (jpeg() lib/images) и подпись — alt кадра */
+  gallery?: { url: string; caption: string }[];
   /** Пункты ItemList (T02, T06, T21, T23): url и name */
   items?: { url: string; name: string }[];
 }

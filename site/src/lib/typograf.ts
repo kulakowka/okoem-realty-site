@@ -263,3 +263,19 @@ export function tpMeta(text: string): string {
     .replace(/[ \t\n\u00A0\u202F]+/g, ' ')
     .trim();
 }
+
+/** Предлоги, с которых `.rest` H1 продолжает фразу `.main` без знака («Квартиры» + «в ЖК …») */
+const H1_PREP = /^(?:в|во|на|у|с|со|от|до|для|по|из|под|над|при|за|о|об|к|ко)[\s ]/u;
+/**
+ * Знак между частями H1 `.main` и `.rest` (ревью r1 seo № 2): полный H1 = main + знак + пробел + rest — в name и headline
+ * JSON-LD, в разметке тот же знак — скрытым `<span class="vh">` (postbuild, шаг 1b): textContent не склеивает фразы.
+ * Хвост с прописной — новое предложение «.», с цифры — «,» («№ 3, 35,8 м²»), со строчной не с предлога — «,» («корпус 4»,
+ * «страница 2»), с предлога — без знака; main уже со знаком на конце — без знака
+ */
+export function h1Sep(main: string, rest: string): '' | '.' | ',' {
+  const m = main.trim();
+  const r = rest.trim();
+  if (!m || !r || /[.!?…:;,—–-]$/u.test(m)) return '';
+  if (/^\p{Lu}/u.test(r)) return '.';
+  return /^\d/.test(r) || !H1_PREP.test(r) ? ',' : '';
+}

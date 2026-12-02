@@ -7,6 +7,7 @@ import { initMobilebar } from './mobilebar';
 import { initActions } from './actions';
 import { initGoals } from './goal';
 import { initFocusReturn, initTrackFocus } from './track-focus';
+import { initMenuHistory } from './menu-history';
 import { initForms } from '../../forms/frame'; // convert: captureAttr, префилл, tel: и [data-msg], submit (80 §80.2.3)
 
 initHeader();
@@ -15,6 +16,7 @@ initActions();
 initGoals();
 initTrackFocus();
 initFocusReturn();
+initMenuHistory();
 initForms();
 if (document.querySelector('[data-reveal]') && !reduce.matches) void import('../../ui/motion');
 // Постоянные слои: состояние до motion-ready — без перехода (40 §40.4 п. 4)

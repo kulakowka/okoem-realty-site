@@ -7,6 +7,7 @@
 //  1. Дефисы: U+2011 в h1–h6 и <a> → span.nowrap с обычным дефисом, длинные составные слова — span.hy; в <title>,
 //     JSON-LD и атрибутах — обычный дефис, U+2060 убираем. Номера документов («50-00-000003-2026», «25-67381-01850-Р»)
 //     в тексте <body> — span.nowrap с обычным дефисом (D135: не рвутся и копируются в поиск наш.дом.рф как есть).
+//  1b. H1: между `.main` и `.rest` — скрытый знак h1Sep() (lib/typograf.ts), как в полном H1 JSON-LD (h1Text, ревью r1 seo № 2).
 //  2. Предохранитель дат (D83): правило вне слоёв в первый инлайн-<style> по data-start/data-end этой <html>:
 //     data-before/data-after и [data-end="{d}"] (чипы, карточки и [data-ad="offer"] акций, 70 §70.6.4) после конца.
 //  2b. CSS по месту (ревью core r2 perf п. 5): components/layout/critical/{hero,site-hero}.css — в инлайн только страниц,
@@ -20,8 +21,9 @@
 //     страницы (≤ 10, порядок DOM): в карте ровно те кадры, что видит робот на странице (урок «Сажени», раунд 2).
 //  7. IPTC DigitalSourceType у кадров ИИ и OG (90 §90.15.4): scripts/media/iptc-dist.sh (media), нужен exiftool.
 //  8. Scroll-driven анимации (40 §40.5): lightningcss сворачивает `animation` + `animation-timeline` в шорткат
-//     «animation:… scroll(…)», а в шорткате timeline — reset-only: Chrome отбрасывает всю декларацию (M3 hero, маска
-//     крошек; ревью complex r1 design). В _astro/*.css и инлайн-<style> — обратно в шорткат + longhand.
+//     «animation:… scroll(…)» или «animation:… --имя», а в шорткате timeline — reset-only: Chrome и WebKit отбрасывают всю
+//     декларацию (M3 hero, маска крошек; ревью complex r1 design, r1 mobile P2-7). В _astro/*.css и инлайн-<style> —
+//     обратно в шорткат + longhand.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -31,6 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { transform } from 'lightningcss';
 import { match } from '../src/lib/routes.ts';
+import { h1Sep } from '../src/lib/typograf.ts';
 
 const sha = (s) => `'sha256-${createHash('sha256').update(s, 'utf8').digest('base64')}'`;
 export const brSize = (s) => brotliCompressSync(Buffer.from(s), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
@@ -193,6 +196,30 @@ export function fixHyphens(html) {
   return restore(parts.join(''));
 }
 
+// ── 1b. Знак между частями H1 (ревью r1 seo № 2) ──
+const plainText = (h) =>
+  h
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, '\u00a0')
+    .replace(/&[#\w]+;/g, ' ');
+/**
+ * `<span class="main">…</span>` + `<span class="rest">` в <h1>: в конце `.main` — `<span class="vh-sep">{знак}</span>` по h1Sep(),
+ * тому же правилу, что h1Text() для name/headline JSON-LD: textContent «Дом с горизонтом. Новостройки…», а не одна фраза
+ * (`[jsonld-visible]` сверяет name с текстом <h1>). Зоны рисуют части без знака — он ставится здесь, один раз на сайт
+ */
+export function injectH1Sep(html) {
+  return html.replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/, (h1) => {
+    const main = h1.indexOf('<span class="main">');
+    const rest = h1.indexOf('<span class="rest">');
+    if (main < 0 || rest < main) return h1;
+    const head = h1.slice(0, rest).trimEnd();
+    const sep = h1Sep(plainText(h1.slice(main, rest)), plainText(h1.slice(rest)));
+    // знак — последним в `.main`, строчным `.vh-sep` (кегль 0): `.vh` (absolute) блокифицируется, и innerText давал
+    // «Окоёма» . Новостройки» вместо textContent «Окоёма». Новостройки» (e2e pages-structure, 50 §50.14)
+    return sep && head.endsWith('</span>') ? `${head.slice(0, -7)}<span class="vh-sep">${sep}</span></span>${h1.slice(head.length)}` : h1;
+  });
+}
+
 // ── 2. Предохранитель дат ──
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 /** CSS переключения версий: started-/ended- на <html> прячут «до», отсутствие класса — «после» */
@@ -340,14 +367,36 @@ const splitTop = (v) => {
   return out;
 };
 const TIMELINE = /\b(?:scroll|view)\([^()]*\)/;
-/** Шаг 8: `animation:linear both x scroll(root)` → `animation:linear both x;animation-timeline:scroll(root)` */
+/** Слова значения вне скобок: `var(--x)` и `scroll(root)` — одним словом */
+const wordsTop = (v) => {
+  const out = [''];
+  let depth = 0;
+  for (const ch of v) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    if (/\s/.test(ch) && !depth) out.push('');
+    else out[out.length - 1] += ch;
+  }
+  return out.filter(Boolean);
+};
+/** Таймлайн одной анимации шортката: scroll()/view() или имя `--x` (scroll-timeline, timeline-scope) — вне var() */
+const timelineOf = (part) => TIMELINE.exec(part)?.[0] ?? wordsTop(part).find((w) => /^--[\w-]+$/.test(w));
+/**
+ * Шаг 8: `animation:linear both x scroll(root)` → `animation:linear both x;animation-timeline:scroll(root)`; так же
+ * именованный `animation:linear both crumbs-fade --crumbs` (маска крошек: Chrome и WebKit отбрасывали шорткат целиком —
+ * ревью r1 mobile P2-7 «крошки без маски»)
+ */
 export function fixAnimationTimeline(css) {
   return css.replace(/([{;\s])animation:([^;{}]*)(?=[;}])/g, (m, pre, value) => {
-    if (!TIMELINE.test(value)) return m;
     const parts = splitTop(value);
-    const timelines = parts.map((p) => TIMELINE.exec(p)?.[0] ?? 'auto');
-    const rest = parts.map((p) => p.replace(TIMELINE, '').replace(/\s+/g, ' ').trim());
-    return `${pre}animation:${rest.join(',')};animation-timeline:${timelines.join(',')}`;
+    const timelines = parts.map(timelineOf);
+    if (!timelines.some(Boolean)) return m;
+    const rest = parts.map((p, i) =>
+      wordsTop(p.replace(TIMELINE, ''))
+        .filter((w) => w !== timelines[i])
+        .join(' '),
+    );
+    return `${pre}animation:${rest.join(',')};animation-timeline:${timelines.map((t) => t ?? 'auto').join(',')}`;
   });
 }
 const fixStyles = (html) => html.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/g, (_, a, css, b) => a + fixAnimationTimeline(css) + b);
@@ -383,6 +432,7 @@ export default function postbuild() {
           if (left) kept.add(left);
           html = injectLayerOrder(html);
           html = fixHyphens(html);
+          html = injectH1Sep(html);
           html = injectFuse(html);
           html = injectOptCss(html);
           html = fixStyles(html);

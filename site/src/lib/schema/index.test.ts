@@ -222,6 +222,26 @@ describe('graph(): шаблоны ([schema-req])', () => {
       publisher: { '@id': `${S}/#org` },
       image: [`${S}/_astro/vl.jpg`],
     });
-    expect(byType(g, 'Organization')).toEqual({ '@type': 'Organization', '@id': `${S}/#org`, url: `${S}/` });
+    // заглушка #org — с name и logo (ревью r1 seo № 6: Google не связывает @id между страницами)
+    expect(byType(g, 'Organization')).toEqual({
+      '@type': 'Organization',
+      '@id': `${S}/#org`,
+      url: `${S}/`,
+      name: 'Окоём',
+      logo: `${S}/icon-512.png`,
+    });
+  });
+  it('T13: ImageGallery.image — ImageObject с подписью и «ИИ-визуализация» (ревью r1 seo № 11)', () => {
+    const g = graph('T13', {
+      path: '/zhk/tihiy-zaton/galereya/',
+      site: S,
+      mode: 'open',
+      gallery: [{ url: '/_astro/tz-EXT.jpg', caption: 'ИИ-визуализация: двор' }],
+    })['@graph'] as unknown as Node[];
+    expect(byType(g, 'ImageGallery')).toMatchObject({
+      image: [
+        { '@type': 'ImageObject', contentUrl: `${S}/_astro/tz-EXT.jpg`, caption: 'ИИ-визуализация: двор', creditText: 'ИИ-визуализация' },
+      ],
+    });
   });
 });

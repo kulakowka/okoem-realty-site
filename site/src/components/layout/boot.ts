@@ -55,7 +55,10 @@ for (const ev of ['pointerdown', 'focusin', 'keydown', 'pointerover'])
       void frame();
       if (ev[0] !== 'f') menu(e.target);
       const el = isl(e.target);
-      if (el) up(el.localName);
+      if (!el) return;
+      up(el.localName);
+      // последняя клавиша — на остров: <tab-set> при подключении выполнит стрелку, нажатую до define (ревью r1 perf-a11y п. 5)
+      if (ev[0] == 'k') (el as HTMLElement & { k?: Event }).k = e;
     },
     { capture: true, passive: true },
   );

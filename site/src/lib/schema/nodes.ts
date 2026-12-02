@@ -69,7 +69,9 @@ export const geo = (point?: { lat: number; lng: number }): { geo?: GeoCoordinate
 
 /** Организация «Окоём»: полная — T01 и T27 (o-kompanii, kontakty), иначе заглушка (50 §50.9 п. 1) */
 export function organization(s: string, o: { full: boolean; mode: IndexingMode; demo: boolean }): Organization {
-  if (!o.full) return { '@type': 'Organization', '@id': ID.org(s), url: `${s}/` };
+  // заглушка (author, publisher, seller): с name и logo — Google не связывает @id между страницами, без name
+  // «Article: нет name у author/publisher» (ревью r1 seo № 6)
+  if (!o.full) return { '@type': 'Organization', '@id': ID.org(s), url: `${s}/`, name: company.brand, logo: `${s}/icon-512.png` };
   const c = company;
   return {
     '@type': 'Organization',

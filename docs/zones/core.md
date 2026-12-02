@@ -3,6 +3,72 @@
 > Каркас Astro, токены, шрифты, слои JS, каркас страницы, UI-компоненты §7.3 Г, маршруты и SEO-основа. Ядро — `docs/spec/SPEC.md` §3, §6, §7; модули 30, 40, 50, 60, 70.
 > Пути — от `site/`. Порт зоны — 4401, `astro dev` — 4300 (`DEV_PORT`).
 
+## Фаза 3 · Ревью сайта r1 — правки core (02.12.2026)
+
+Отчёты — `docs/reviews/round-1-{desktop,mobile,seo,perf-a11y,business,functional}.md`; у core 26 находок (P1 — 7, P2 — 19). `git merge main` — `rc-1` (`711f937`), рабочее дерево было чистым. Ящик r3 интегратора — к сведению (SPEC 1.5 внесён, D144/D145 в коде).
+
+### Готовность
+
+accept `0253b52` (02.12, 4 634 с, load 16–45) — ❌ только `e2e` **1 ✗ чужой**: `keyboard.spec` T01 webkit-1440 «фокус виден…» — таймаут 90 с (`scrollIdle`/`keyboard.press`); отдельно воспроизводится и на сборке `rc1` (1:38, тот же таймаут) — методика qa под нагрузкой (письмо). Своё зелёное: `check` 0, `lint`, `lint-styles`, `unit` 4 877 ✓, `zone-guard` ✓, сборка 843 стр., `budget` 0 ошибок, `seo-assert`, `feeds-assert`, `link-graph`, `links` 2 312 / битых 0, `overflow-360`, `layout`, `transfer`, `glyphs`, LH `/karta-sayta/` и `/404.html` 4 из 4; e2e ✓ 2 038. Путь к нему: прогон `83ed3cf` — ✗ `feeds-assert` 10 (город в H1 T05 ≠ имени фида, откатил), ✗ e2e 37 (33 `pages-structure` — `.vh`-знак H1 в innerText, 3 `#napisat` — перенос бара из L2; исправлено/откатано), два unit под нагрузкой (`inp.test`, `plan/css.test` — чужие, отдельно ✓). Точечно по сборке `0253b52`: `pages-structure` + `dialogs` chromium-360/webkit-iphone — 84 ✓. Глазами (Chrome/WebKit, dev 4301): мега 1440 — шапка `rgb(246 244 238)`; чипы T02 390 — 100/99 px Chromium/WebKit, текст по центру; reveal на тёмной — `pine-950`; фокус «Шахматка» 1440 — кольцо внутри пункта; имя ЖК 320 — 2 строки 128 px; альбом 740×360 — «Фильтры» 95×40 справа внизу; «О проекте» 24, «MAX» 44; разряды «11 878 440 ₽» видны.
+
+### По находкам
+
+| № | Ревью | Находка | Итог |
+|---|---|---|---|
+| 1 | desktop № 8 | разряды U+202F в Onest 0,11 em — «22849820 ₽» слитно | ✅ `fonts.css` (+ `build-fonts.sh`): второе лицо `Onest` и `SS4` того же файла только на `U+202F` — `size-adjust` 182 % / 160 % → ≈ 0,2 em; `ascent/descent-override` ÷ size-adjust — строка не растёт. Разметка, `lib/format`, острова, фиды — без правок (word-spacing к U+202F не применяется) |
+| 2 | desktop № 12 | прозрачная шапка — полоса неба над мега-меню | ✅ `.site-header:has([aria-expanded='true'])` — `--color-bg` (`ui.css`) |
+| 3, 6 | desktop № 13, mobile **P1-3** | ✓ чипа держит место — текст смещён; WebKit теряет 16 px ширины иконки | ✅ `base.css`: `.chip__check` — `position: absolute` в левом поле, поля чипа с ✓ 26/26, с выбором 36/16 — ширина та же (40 §40.7.1), текст без выбора по центру; `.chip .icon { flex: none }`. Ширина чипа от иконки больше не зависит — WebKit = Chromium |
+| 4 | desktop № 21 | светлая подложка кадра reveal на тёмной секции | ✅ `.surface--dark .img` — `pine-950` |
+| 5 | mobile **P1-1** | шторки без safe-area снизу | ✅ кит: `.sheet__foot` — `max(12, env(safe-area-inset-bottom))`, без подвала — `.sheet__body:last-child` (< 37.5em; ≥ 37.5em поля 24/20 ≥ 21). `.flt-sheet__foot` — catalog (письмо). На устройстве не проверено: `env()` Playwright не эмулирует |
+| 7 | mobile P2-1 | бар над B14 закрывает сводку ошибок | ✅ IO `header.ts` наблюдает и `main lead-form` (B14, `#zayavka`): форма в кадре — `html.cta-in-view` (бар спрятан) |
+| 8 | mobile P2-7 | цели DemoBar/футера; крошки в WebKit | ✅ ссылки оговорок — `padding-block: 4px` вместо псевдоэлемента (бокс 24, в плашке 28 — больше 44 не даёт D80); «MAX» — `min-inline-size: 44`; «/» крошек — поля с двух сторон без `gap`. Маски не было нигде, не только в WebKit: lightningcss сворачивал `animation-timeline: --crumbs` в шорткат `animation`, а там timeline — reset-only, и Chrome и WebKit отбрасывали декларацию (`animation-name: none`); postbuild шаг 8 теперь разворачивает и именованные timeline (`--x`), не только `scroll()`/`view()` (+ тест) |
+| 9 | mobile P2-10 | альбом 740 × 360: нет CTA и фильтров, CTA меню не прилипает | ✅ `ui.css` `(max-height: 30em) and (width < 64em)`: бар — одна Primary кнопкой 40 в правом нижнем углу («Фильтры» T04, «Забронировать» лота), футер с полем под неё; `#menu` — прокручивается только тело, CTA — в строке шапки слева от ✕ (кнопка 40). Кнопки вьюера — lot (письмо) |
+| 10 | seo **P1-1** | город не в title и H1 | ✅ title / ⏸ H1. `CITY` (`lib/seo.ts`: tz Мытищи, sg Истра, oy Апрелевка, sl Одинцово, vl Звенигород) — варианты 2–3 title T03, T04, T05, T07. Сборка open: гео (город или место) в title T03 **5/5**, T04 0/4 → **3/4**, T05 2/17 → **10/17**, T07 0/50 → **6/50** — остальным T07 город не влезает в 53 из-за « · демо»; в prod (60) — 48/50. H1 — **без города**: `.rest` T05 «…, Мытищи» красит `feeds-assert` (имя фида YML = H1 = «{h1} в {Z}», 50 §50.10, 10 ошибок) — откатил; город в H1 T03/T05 — D к 50 §50.8 п. 5 и §50.10 (data — имя фида, qa-gates — правило). `/novostroyki/zapad/` (D68) — к Антону |
+| 11 | seo P2-2 | H1 `.main`+`.rest` без знака | ✅ `h1Sep()` (`lib/typograf.ts`): перед прописной «.», перед цифрой и не предлогом «,», с предлога — без знака; `h1Text()` (name, headline JSON-LD) и postbuild 1b (`<span class="vh-sep">` последним в `.main` всех зон, кегль 0: `.vh` absolute блокифицируется, innerText давал «Окоёма» . Новостройки» — e2e `pages-structure` 33 ✗) — одно правило. «Дом с горизонтом. Новостройки…», «… № 118, 72,1 м²…», «Шахматка …, корпус 4». Длинные `.rest` в лид — content/convert (письма) |
+| 12 | seo P2-4 | 44 URL без `lastmod` | ⏸ нужен D к D93 (50 §50.11): у гейта `[lastmod]` своя копия правила (qa-gates) — правка одной `published.ts` красит его. Предложение правила — письмо qa-gates |
+| 13 | seo P2-5 | одинаковые OG | ⏸ нужен D к D62: карточки — media (`make-og`), `ogFile` — core, копия `[og]` — qa-gates. Письма media, content |
+| 14 | seo P2-6 | `#org` без name | ✅ заглушка — `name`, `logo` (`schema/nodes.ts`) |
+| 15 | seo P2-7 | `/index.html` 200 | ✅ `hosting()`: `/index.html` → `/`, `^/(?P<p>.+)/index\.html$` → `/:p/` 301 (+ тест). `h2.mjs` их не читает — письмо qa |
+| 16 | seo P2-10 | нет посадочных ТХ и пентхаусов | ⏸ решение Антона (D94: presale ВЛ в T16) — письмо data |
+| 17 | seo P2-11 | пустой `ImageGallery` | ✅ каркас: `graph('T13', { gallery })` → `image: ImageObject[]` (`contentUrl`, `caption`, `creditText` «ИИ-визуализация»); кадры передаёт страница complex (письмо с кодом) |
+| 18 | seo P2-13 | Clean-param без `fbclid`, `utm_id`, `ref` | ✅ `AD_KEYS` |
+| 19 | perf-a11y **P1-1** | фокус текущего пункта подменю невидим | ✅ `.subnav__item[aria-current]:focus-visible` — полоса + кольцо одной тенью (< 64em `inset 2px 0`, ≥ 64em `inset 0 -2px`); ≥ 64em лента — `content-box` с полем 7 (`margin: -7px`), кольцо обычных пунктов не режется сверху и снизу |
+| 20 | perf-a11y **P1-2** | CLS подмены шрифта до 0,115 | ✅ фолбэки пересчитаны по кириллице сайта: Onest/Arial 102,9 → **101,5 %** (400) + лицо **104 %** для 500–600, Georgia 90,4 → **93,4 %**, Times 98,8 → **102,8 %**, Noto Serif 83,3 → **86,1 %**; ascent/descent — ÷ size-adjust. Подбор: ширины текста 12 эталонов (fontkit), сдвиги строк 1Э (шрифты заблокированы против загруженных) и CLS загрузки под троттлингом ревью (1,6 Мбит/с, RTT 150, CPU × 4, Chrome, 11 случаев): rc-1 → правка **Σ 0,404 → 0,194**, `/kvartiry/2-komnatnye/` 412 **0,093 → 0,005**, `/kvartiry/` 0,066 → 0,004, лот k4-118 0,039 → 0,002, T07 0,021 → 0,001; максимум — ТЗ `kvartiry/2-komnatnye` 1440 0,049 (< 0,1): «↗» оговорки нет в Arial — глиф из символьного шрифта шире, строка переносится иначе. Замер в `verify` — qa (письмо). Preload SS4 на mobile не добавлял (LCP-бюджет T03/T08, ревью complex final perf) |
+| 21 | perf-a11y п. 4 | цели < 24 | ✅ = № 8: «О проекте» 24, `.ftr__links a` — `padding-block: 2px` (24) |
+| 22 | perf-a11y п. 5 | `tab-set` теряет первую стрелку | ✅ L1 (`boot.ts`) кладёт последнюю клавишу на остров (`el.k`, +12 Б br), `<tab-set>` при подключении выполняет её (`key()`), если фокус ещё на вкладке |
+| 23 | perf-a11y п. 6 | бар до `main` в порядке Tab; фокус меню на скрытом h2 | ✅ `#menu` — `autofocus` на «Закрыть». ⏸ порядок Tab бара: перенос `nav.mobile-bar` в конец `<body>` из L2 откатил — перестановка после загрузки меняла индексы `firstReachable` (`reach.mjs` в `main`, `nth(i)`): e2e `dialogs` webkit-iphone `#napisat` × 3 брали футер, а проверяли кнопку бара. Вернуть после qa `2c8e4c7` в `main` (ждёт `motion-ready`) или SSR-порядком (бар после `<footer>`, спайк a) — D |
+| 24 | perf-a11y п. 7 | имя ЖК в подменю — многоточие | ✅ < 64em имя — до 2 строк 14/16 (`-webkit-line-clamp`), поля полосы −12, «{Раздел} ▾» — поля 4: на 320 имени 128 px вместо 96 |
+| 25 | business **P1-1** | эпоха 01.11 в декабре | ✅ страж деплоя `scripts/seo/epoch.mjs --deploy` (в `deploy-demo.sh` open): эпоха ≤ 7 дней от сегодня (МСК) и ни один старт presale на эпохе не наступил — иначе ✗ с командой re-anchor (`--write {сегодня} --apply`, `seo-lock --write`, коммит). Сейчас: ✗ (эпоха 31 день, старт ВЛ 14.11 прошёл) — перед деплоем re-anchor. Тексты `/o-proekte/` (content) и бейдж `/partneram/` (convert) — письма. Демо после re-anchor живёт до старта ВЛ (+13 дней) — повторный деплой |
+| 26 | functional **P1-2** | `#lead`/`#napisat` без `pushState` | ✅ у convert (`forms/frame.ts`, их письмо 02.12 — общий механизм не дублирую); у core — `#menu` (`frame/menu-history.ts`): запись `{sheet: 'menu'}` кадром после клика, «назад» закрывает меню, если текущая запись уже не меню; ✕/Esc/фон — `back()`, только если мы на записи меню; `#lead` поверх меню — своя запись convert |
+
+### Бюджеты
+
+Сборка зоны (open, 843 стр.) против `rc1`, br 11: **инлайн-CSS** T01 `/` 8 921 → **8 864** (−57), шахматка T09k К4 8 964 → **8 924** (−40), T03 ТЗ 8 573 → 8 543, лот k4-118 8 416 → 8 356 — запас `dist-ym` (T09 1 Б, T01 13 Б по r3) вырос; лицо U+202F, ✓ чипа, `.vh-sep` — в инлайне, фокус подменю, альбом, мега — после отрисовки (`ui.css`). **L2 frame** 3 106 → **3 297 Б** (+191: `menu-history`, IO формы B14, мега/шапка; доля core ≈ 2,49 КБ ≤ 2,6), **L1** +22 Б (клавиша вкладок на остров). `budget` — 0 ошибок (предупреждения `[html]` T03/T08 > 28–30 КБ — как в rc-1).
+
+### Входящие (ревью r1, 02.12)
+
+- **convert:** «назад» `#lead`/`#napisat` — у них, у core `#menu` (ответ письмом). **buy:** description T18 `ipoteka` — «программы банка-партнёра … заявка через ипотечный отдел» (`lib/seo.ts`). **qa:** `[control-fit]` чипов WebKit — закрыто № 3/6. **media:** кадры T13 8–14 — для `ImageGallery` (№ 17). **complex п. 4** (`heroHome` 1440w): не делал — LH 100, +2 кандидата в srcset/preload T01. **data:** `zones.json` `$generated` — файл qa (переслано); тексты 10 и 90 — в патч SPEC.
+- **Ждут D (SPEC, не код core):** catalog — Dz Г короткой формой на выдаче (70 §70.3.3) и `replaceState` фильтра = посадочной (50 §50.3); business P2-13 «Рекомендуем» (D91 п. 4); buy — порядок формы показа (D86 п. 3, 80 §80.7); complex — ◀ T01, обложка `vl-pervye-20`, H1 хабов T24 и `/dokumenty/`; plans — 30 §30.14 / D141 (метки в px, номер помещения); data — тексты 10 §10.4–10.21, 90 §90.3.
+
+### Отложено (P2 и чужое — вне квоты раунда)
+
+- **№ 12** `lastmod` у 44 URL — D к D93 (копия правила у `[lastmod]` qa-gates). **№ 13** OG новостей, статей, подборок — D к D62 (media `make-og`, content). **№ 16** посадочные ТХ и пентхаусов с presale ВЛ — решение Антона (D94), data.
+- **№ 10** — H1 T03 `.rest` с городом (complex), гео в title T08 (в рекомендации ревью нет), `/novostroyki/zapad/` (D68) — Антону; `CITY` в `lib/seo.ts` = `Project.seo.city` data (`e37c76b`) — после влития data перейти на `z.seo.city`.
+- **№ 25** re-anchor эпохи — интегратор перед деплоем (страж `epoch.mjs --deploy` сейчас ✗: 31 день, старт ВЛ 14.11 прошёл). **№ 5** — проверка safe-area на iPhone (Playwright `env()` не эмулирует). **№ 20** — замер CLS под троттлингом в `verify` (qa), preload SS4 cyr на mobile (LCP-бюджет).
+- perf P2-5 (письмо lot): HTML T08 > 28 КБ — шаблоны диалогов и меню в чанк по намерению, спрайт иконок (core + convert). complex п. 4 — `heroHome` 1440w.
+
+### После правок (02.12, вечер)
+
+- **lot, functional P2-14:** ↗ без `navigator.share` — копия и тост с [ВКонтакте] (`frame/acts.ts`, `83ed3cf`; чанк по клику, L2 не растёт). **catalog:** «Фильтры · {n}» — у Primary `filters` текст без вложенных узлов, правок не нужно (ответ письмом).
+
+### Для SPEC (следующая версия)
+
+30 §30.4.1 — метрики фолбэков (№ 20) и лицо U+202F (№ 1); 30 §30.7.2 / 40 §40.7.1 — ✓ чипа в поле (№ 3); 50 §50.8 п. 1, 5 — город во 2–3 вариантах title T03–T07 (в H1 — вместе с §50.10), знак `h1Sep` в полном H1 (№ 10, 11); 20 §20.23 — в альбоме < 30em Primary бара кнопкой 40, CTA меню в шапке (№ 9); 60 §60.17 — страж эпохи deploy-demo (№ 25); 40 §40.5 M16 — `#menu` с записью истории (№ 26).
+
+### Письма (02.12)
+
+catalog (`.flt-sheet__foot`, T05 H1), lot (вьюер в альбоме), complex (`gallery` T13, H1 T03), content (`/o-proekte/`, OG), convert (`#menu`, `/partneram/`), media (OG, D62), qa (CLS под троттлингом, `/index.html` в h2, e2e меню и бара, `$generated` от data), qa-gates (lastmod D93), data (`Project.seo.city`, посадочные — к Антону).
+
 ## Фаза 2 · Интеграция r2 — красное core (02.12.2026)
 
 Отчёт — `docs/reviews/integration-r2.md` (пункты core 1–5). `git merge main` — fast-forward на `e8c7e59`, рабочее дерево было чистым. Код — `0a28db9`, `cf8802c`. e2e по сборке зоны: `dates.spec` «карта сайта» — тело ✓ (остался ✗ «в `<template>`» — complex); мега-меню `keyboard` 1024/1440 и 1024×700, 1180×740, `a11y`, `motion` — 8 ✓ (chromium-1440, webkit-1440); `dialogs` + `layers` webkit-iphone и chromium-1440 — 151 ✓.
@@ -846,3 +912,15 @@ npm run firebase:config -- --mode open --public dist --out firebase.json
 - accept 2026-12-02 07:09 · `0a28db9` · verify --zone core: ❌ красный (dist-report/verify.md)
 
 - accept 2026-12-02 07:54 · `cf8802c` · verify --zone core: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 16:54 · `83ed3cf` · verify --zone core: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 17:07 · `83ed3cf` · verify --zone core: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 18:19 · `c6f336c` · verify --zone core: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 20:04 · `589e6fa` · verify --zone core: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 20:07 · `589e6fa` · verify --zone core: ❌ красный (dist-report/verify.md)
+
+- accept 2026-12-02 21:25 · `0253b52` · verify --zone core: ❌ красный (dist-report/verify.md)

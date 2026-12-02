@@ -14,20 +14,21 @@ class TabSet extends HTMLElement {
       },
       { signal },
     );
-    this.addEventListener(
-      'keydown',
-      (e) => {
-        const tabs = this.tabs();
-        const i = tabs.indexOf(document.activeElement as HTMLElement);
-        if (i < 0) return;
-        const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
-        if (to === undefined) return;
-        e.preventDefault();
-        const next = tabs[(to + tabs.length) % tabs.length];
-        if (next) this.select(next, true);
-      },
-      { signal },
-    );
+    this.addEventListener('keydown', (e) => this.key(e), { signal });
+    // клавиша, нажатая до define (L1 кладёт последнюю на остров): первая стрелка после Tab не теряется (ревью r1
+    // perf-a11y п. 5); фокус уже не на вкладке — key() ничего не делает
+    const k = (this as { k?: KeyboardEvent }).k;
+    if (k) this.key(k);
+  }
+  key(e: KeyboardEvent) {
+    const tabs = this.tabs();
+    const i = tabs.indexOf(document.activeElement as HTMLElement);
+    if (i < 0) return;
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length];
+    if (next) this.select(next, true);
   }
   disconnectedCallback() {
     this.#ac?.abort();

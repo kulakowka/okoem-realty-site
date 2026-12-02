@@ -6,6 +6,7 @@ import {
   fuseRule,
   LAYER_ORDER,
   injectFuse,
+  injectH1Sep,
   injectLayerOrder,
   OPT_CSS,
   hasClass,
@@ -111,6 +112,27 @@ describe('postbuild: дефисы (шаг 1)', () => {
   it('скрипты и SVG не трогает', () => {
     const src = '<body><script>a-b-c</script><svg><text>2-к</text></svg></body>';
     expect(fixHyphens(src)).toBe(src);
+  });
+});
+
+describe('postbuild: знак между частями H1 (шаг 1b, ревью r1 seo № 2)', () => {
+  const h1 = (main: string, rest: string) =>
+    `<main><h1 class="x"> <span class="main">${main}</span> <span class="rest">${rest}</span> </h1></main><h1>второй</h1>`;
+  const text = (html: string) =>
+    (/<h1[\s\S]*?<\/h1>/.exec(html)?.[0] ?? '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  it('«.» перед прописной, «,» перед цифрой и не предлогом, с предлога — без знака; второй <h1> не трогаем', () => {
+    const t01 = injectH1Sep(h1('Дом с горизонтом', '<span>Новостройки <span class="nowrap">бизнес-</span></span>'));
+    // знак — в конце .main строчным элементом: innerText = textContent (e2e pages-structure)
+    expect(t01).toContain('<span class="main">Дом с горизонтом<span class="vh-sep">.</span></span> <span class="rest">');
+    expect(text(t01)).toBe('Дом с горизонтом. Новостройки бизнес-');
+    expect(text(injectH1Sep(h1('<span>Квартира № 118</span>', '72,1 м² · 4-й этаж')))).toBe('Квартира № 118, 72,1 м² · 4-й этаж');
+    expect(text(injectH1Sep(h1('Шахматка ЖК «Т»', 'корпус 4')))).toBe('Шахматка ЖК «Т», корпус 4');
+    const t05 = h1('1-комнатные квартиры', 'в ЖК «Тихий затон»');
+    expect(injectH1Sep(t05)).toBe(t05);
+    expect(injectH1Sep('<h1>Одна часть</h1>')).toBe('<h1>Одна часть</h1>');
   });
 });
 
@@ -248,6 +270,17 @@ describe('postbuild: scroll-driven анимации (шаг 8, ревью comple
     // несколько анимаций: timeline по порядку, без своей — auto; запятые внутри функций не режут
     expect(fixAnimationTimeline('.r{animation:a 1s cubic-bezier(.2,0,0,1),b linear view(block 10px)}')).toBe(
       '.r{animation:a 1s cubic-bezier(.2,0,0,1),b linear;animation-timeline:auto,view(block 10px)}',
+    );
+  });
+  it('именованный timeline (--x, timeline-scope) — тоже в longhand; var(--x) — не timeline (ревью r1 mobile P2-7)', () => {
+    expect(fixAnimationTimeline('.crumbs:before{content:"";animation:linear both crumbs-fade --crumbs;position:absolute}')).toBe(
+      '.crumbs:before{content:"";animation:linear both crumbs-fade;animation-timeline:--crumbs;position:absolute}',
+    );
+    expect(fixAnimationTimeline('.x{animation:a var(--dur-3) var(--ease-out),b 1s --t}')).toBe(
+      '.x{animation:a var(--dur-3) var(--ease-out),b 1s;animation-timeline:auto,--t}',
+    );
+    expect(fixAnimationTimeline('.y{animation:fade var(--dur-2) var(--ease-out) both}')).toBe(
+      '.y{animation:fade var(--dur-2) var(--ease-out) both}',
     );
   });
   it('без timeline и не-свойство animation — как есть', () => {
