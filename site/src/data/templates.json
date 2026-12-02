@@ -50,7 +50,7 @@
   { "t": "T24", "url": "/hod-stroitelstva/", "variant": "main", "lcp": "h1, .lede, img[data-lcp]" },
   { "t": "T25", "url": "/kommercheskaya-nedvizhimost/", "variant": "main", "lcp": "h1, [data-disclaimer]" },
   { "t": "T26", "url": "/parking-i-kladovye/", "variant": "main", "lcp": "h1, [data-disclaimer]" },
-  { "t": "T27", "url": "/o-kompanii/", "variant": "o-kompanii", "lcp": "h1" },
+  { "t": "T27", "url": "/o-kompanii/", "variant": "o-kompanii", "lcp": "img[data-lcp]" },
   { "t": "T27", "url": "/o-proekte/", "variant": "o-proekte", "lcp": "h1" },
   { "t": "T27", "url": "/dokumenty/", "variant": "dokumenty", "lcp": "h1" },
   { "t": "T27", "url": "/kontakty/", "variant": "kontakty", "lcp": "h1" },

@@ -1,9 +1,20 @@
 {
   "$comment": "Владение файлами (SPEC §7.2, D78, 60 §60.18). Глобы picomatch от site/, «../» — от корня realty-site/, «!» — исключение внутри зоны. Каждой зоне также принадлежат ../docs/zones/<zone>.md и src/dev/<zone>.astro; тест x.test.* — владельцу x.*. css — префиксы классов ([css-owner], самый длинный префикс), templates — эталоны сдачи (t или t:variant из src/data/templates.json).",
   "$generated": {
-    "$comment": "D108: генерируемые выходы цепочки plans → data → seo. Менять может любая зона, если prebuild воспроизводит их побайтно: plans/derive.mjs --check, catalog/check.mjs, catalog/landings.mjs --check (шаг build в verify --zone). Владелец файла — зона-генератор (own).",
-    "globs": ["src/data/plans/derived.json", "src/data/catalog/**", "seo/landings.json"],
-    "by": ["node scripts/plans/derive.mjs", "node scripts/catalog/generate.mjs", "node scripts/catalog/landings.mjs"]
+    "$comment": "D108: генерируемые выходы цепочки plans → data → seo. Менять может любая зона, если prebuild воспроизводит их побайтно: plans/derive.mjs --check, plans/genplan.mjs --check, catalog/check.mjs, catalog/landings.mjs --check (шаг build в verify --zone). Владелец файла — зона-генератор (own).",
+    "globs": [
+      "src/data/plans/derived.json",
+      "src/data/genplan/*.json",
+      "src/data/location/*.json",
+      "src/data/catalog/**",
+      "seo/landings.json"
+    ],
+    "by": [
+      "node scripts/plans/derive.mjs",
+      "node scripts/plans/genplan.mjs",
+      "node scripts/catalog/generate.mjs",
+      "node scripts/catalog/landings.mjs"
+    ]
   },
   "core": {
     "port": 4401,
