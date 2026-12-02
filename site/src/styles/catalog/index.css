@@ -905,11 +905,12 @@
     content-visibility: auto;
     contain-intrinsic-size: auto 480px;
   }
-  /* ≥ 64em «Планировки» T05 — сетка: 4–5 плиток в два ряда (≈ 900). Заглушка 480 клала следующий блок поверх
-     второго ряда в раскладке до показа — axe target-size LH T05 desktop (ссылка плитки под чипами «В других ЖК») */
+  /* ≥ 64em «Планировки» T05 с 4–5 плитками — сетка в два ряда (≈ 900) рисуется всегда: заглушка 480 клала чипы
+     «В других ЖК» поверх второго ряда в раскладке до показа (axe target-size, LH T05 desktop), а заглушка 900 в WebKit
+     сдвигала их после фокуса Tab под липкое подменю ЖК (e2e keyboard T05 webkit-1440) */
   @media (width >= 64em) {
     .flt ~ .cat-sec--tall {
-      contain-intrinsic-size: auto 900px;
+      content-visibility: visible;
     }
   }
   .cat-sec__h {
