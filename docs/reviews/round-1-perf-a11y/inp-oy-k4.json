@@ -1,0 +1,70 @@
+{
+  "errors": [
+    "[loaf] chess-filter: LoAF 51 мс > 50 (медиана 3) · /zhk/olhovyy-yar/shahmatka/k4/"
+  ],
+  "warnings": [],
+  "rows": [
+    {
+      "id": "chess-cell",
+      "key": "/zhk/olhovyy-yar/shahmatka/k4/",
+      "url": "/zhk/olhovyy-yar/shahmatka/k4/",
+      "inp": 72,
+      "loaf": 0,
+      "runs": [
+        {
+          "inp": 80,
+          "loaf": 58.299999952316284,
+          "worst": null
+        },
+        {
+          "inp": 64,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 72,
+          "loaf": 0,
+          "worst": null
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "chess-filter",
+      "key": "/zhk/olhovyy-yar/shahmatka/k4/",
+      "url": "/zhk/olhovyy-yar/shahmatka/k4/",
+      "inp": 64,
+      "loaf": 51,
+      "runs": [
+        {
+          "inp": 56,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 64,
+          "loaf": 51,
+          "worst": null
+        },
+        {
+          "inp": 64,
+          "loaf": 53.39999985694885,
+          "worst": null
+        }
+      ],
+      "worst": {
+        "value": 64,
+        "target": "#main>chess-grid.chess.container>div.chess-tools>button.btn.btn--s.btn--secondary.chess-tools__flt",
+        "type": "pointer",
+        "phases": [
+          1,
+          8,
+          56
+        ]
+      },
+      "errors": [
+        "[loaf] chess-filter: LoAF 51 мс > 50 (медиана 3)"
+      ]
+    }
+  ]
+}

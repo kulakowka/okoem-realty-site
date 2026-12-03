@@ -1,0 +1,40 @@
+412 /                                                    CLS 0.0013  761ms 0.001 ?,#text:↗ (демо: юрлица вы
+412 /zhk/                                                CLS 0.0169 ✗ 702ms 0.017 section.zhk-pf,div.hero__legal
+412 /zhk/tihiy-zaton/                                    CLS 0.0006  
+412 /zhk/tihiy-zaton/kvartiry/                           CLS 0.0006  
+412 /zhk/tihiy-zaton/kvartiry/2-komnatnye/               CLS 0.0012  639ms 0.001 #text:квартиры и евротрё,#text:↗ (демо: юрлица вы
+412 /zhk/tihiy-zaton/planirovki/3e-72m/                  CLS 0.0261 ✗ 733ms 0.026 #text:↗ (демо: юрлица вы,#text:72 м²
+412 /zhk/tihiy-zaton/kvartira/k4-118/                    CLS 0.0359 ✗ 729ms 0.036 #text:этаж · корпус 4, Ж,#text:квартира
+412 /zhk/olhovyy-yar/kvartira/k2-62/                     CLS 0.0013  752ms 0.001 #text:этаж · корпус 2, Ж,#text:↗ (демо: юрлица вы
+412 /zhk/tihiy-zaton/shahmatka/k4/                       CLS 0.0015  635ms 0.001 #text:↗ (демо: юрлица вы,li.
+412 /kvartiry/                                           CLS 0.0815 ✗ 642ms 0.081 #text:; ЖК «Сосновая гря,#text:Готовые дома:
+412 /kvartiry/2-komnatnye/                               CLS 0.1147 ✗ 633ms 0.115 #text:; ЖК «Сосновая гря,#text:квартиры и евротрё
+412 /kak-kupit/                                          CLS 0.0000  
+412 /kak-kupit/semeynaya-ipoteka/                        CLS 0.0001  
+412 /akcii/                                              CLS 0.0000  
+412 /novosti/skidka-na-kvartiry-s-terrasoy-tihiy-zaton/  CLS 0.0000  
+412 /zhurnal/klassy-zhilya/                              CLS 0.0002  
+412 /o-kompanii/                                         CLS 0.0000  
+412 /kontakty/                                           CLS 0.0002  
+412 /faq/                                                CLS 0.0005  
+412 /sravnenie/                                          CLS 0.0000  
+1440 /                                                    CLS 0.0010  
+1440 /zhk/                                                CLS 0.0042  772ms 0.004 #text:от 28,6 млн ₽,#text:↗ (демо: юрлица вы
+1440 /zhk/tihiy-zaton/                                    CLS 0.0171 ✗ 812ms 0.017 section.pass,p.disclaimer
+1440 /zhk/tihiy-zaton/kvartiry/                           CLS 0.0330 ✗ 682ms 0.033 #text:↗ (демо: юрлица вы,#text:от 11,8 млн ₽
+1440 /zhk/tihiy-zaton/kvartiry/2-komnatnye/               CLS 0.0491 ✗ 685ms 0.049 #text:,#text:↗ (демо: юрлица вы
+1440 /zhk/tihiy-zaton/planirovki/3e-72m/                  CLS 0.0010  785ms 0.001 #text:72 м²,#text:до 23,4 млн ₽
+1440 /zhk/tihiy-zaton/kvartira/k4-118/                    CLS 0.0013  785ms 0.001 #text:квартира,#text:№ 118
+1440 /zhk/olhovyy-yar/kvartira/k2-62/                     CLS 0.0013  746ms 0.001 #text:№ 62,#text:квартира
+1440 /zhk/tihiy-zaton/shahmatka/k4/                       CLS 0.0299 ✗ 651ms 0.030 #text:↗ (демо: юрлица вы,ul.chess-legend
+1440 /kvartiry/                                           CLS 0.0015  677ms 0.002 #text:. Проектные деклар,#text:; ЖК «Сосновая гря
+1440 /kvartiry/2-komnatnye/                               CLS 0.0023  672ms 0.002 #text:,#text:; ЖК «Сосновая гря
+1440 /kak-kupit/                                          CLS 0.0226 ✗ 620ms 0.023 section.section,div.way-hero__foot
+1440 /kak-kupit/semeynaya-ipoteka/                        CLS 0.0004  
+1440 /akcii/                                              CLS 0.0173 ✗ 702ms 0.017 #text:↗ (демо: юрлица вы,a.hdr__phone
+1440 /novosti/skidka-na-kvartiry-s-terrasoy-tihiy-zaton/  CLS 0.0002  
+1440 /zhurnal/klassy-zhilya/                              CLS 0.0007  
+1440 /o-kompanii/                                         CLS 0.0002  
+1440 /kontakty/                                           CLS 0.0003  
+1440 /faq/                                                CLS 0.0002  
+1440 /sravnenie/                                          CLS 0.0002  

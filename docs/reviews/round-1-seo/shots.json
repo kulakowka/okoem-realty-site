@@ -1,0 +1,87 @@
+{
+  "base": "https://localhost:4432",
+  "widths": [
+    390,
+    1440
+  ],
+  "shots": [
+    {
+      "key": "_zhk_tihiy-zaton_kvartiry_1-komnatnye_",
+      "url": "/zhk/tihiy-zaton/kvartiry/1-komnatnye/",
+      "w": 390,
+      "status": 200,
+      "file": "_zhk_tihiy-zaton_kvartiry_1-komnatnye_@390.png",
+      "first": null
+    },
+    {
+      "key": "_nope_",
+      "url": "/nope/",
+      "w": 390,
+      "status": 404,
+      "file": null
+    },
+    {
+      "key": "_zhk_tihiy-zaton_kvartira_k4-3_",
+      "url": "/zhk/tihiy-zaton/kvartira/k4-3/",
+      "w": 390,
+      "status": 200,
+      "file": "_zhk_tihiy-zaton_kvartira_k4-3_@390.png",
+      "first": null
+    },
+    {
+      "key": "T09",
+      "url": "/zhk/tihiy-zaton/shahmatka/",
+      "w": 390,
+      "status": 200,
+      "file": "T09@390.png",
+      "first": null
+    },
+    {
+      "key": "T01",
+      "url": "/",
+      "w": 390,
+      "status": 200,
+      "file": "T01@390.png",
+      "first": null
+    },
+    {
+      "key": "_zhk_tihiy-zaton_kvartiry_1-komnatnye_",
+      "url": "/zhk/tihiy-zaton/kvartiry/1-komnatnye/",
+      "w": 1440,
+      "status": 200,
+      "file": "_zhk_tihiy-zaton_kvartiry_1-komnatnye_@1440.png",
+      "first": null
+    },
+    {
+      "key": "_nope_",
+      "url": "/nope/",
+      "w": 1440,
+      "status": 404,
+      "file": null
+    },
+    {
+      "key": "_zhk_tihiy-zaton_kvartira_k4-3_",
+      "url": "/zhk/tihiy-zaton/kvartira/k4-3/",
+      "w": 1440,
+      "status": 200,
+      "file": "_zhk_tihiy-zaton_kvartira_k4-3_@1440.png",
+      "first": null
+    },
+    {
+      "key": "T09",
+      "url": "/zhk/tihiy-zaton/shahmatka/",
+      "w": 1440,
+      "status": 200,
+      "file": "T09@1440.png",
+      "first": null
+    },
+    {
+      "key": "T01",
+      "url": "/",
+      "w": 1440,
+      "status": 200,
+      "file": "T01@1440.png",
+      "first": null
+    }
+  ]
+}

@@ -1,0 +1,262 @@
+{
+  "errors": [],
+  "warnings": [],
+  "rows": [
+    {
+      "id": "filter-open",
+      "key": "T15",
+      "url": "/kvartiry/",
+      "inp": 40,
+      "loaf": 0,
+      "runs": [
+        {
+          "inp": 48,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 40,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 40,
+          "loaf": 0,
+          "worst": null
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "chip-2k",
+      "key": "T15",
+      "url": "/kvartiry/",
+      "inp": 56,
+      "loaf": 50,
+      "runs": [
+        {
+          "inp": 64,
+          "loaf": 54.299999952316284,
+          "worst": null
+        },
+        {
+          "inp": 56,
+          "loaf": 50,
+          "worst": null
+        },
+        {
+          "inp": 56,
+          "loaf": 0,
+          "worst": null
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "show-n",
+      "key": "T15",
+      "url": "/kvartiry/",
+      "inp": 32,
+      "loaf": 0,
+      "runs": [
+        {
+          "inp": 32,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 32,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 40,
+          "loaf": 0,
+          "worst": null
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "more-24",
+      "key": "T15",
+      "url": "/kvartiry/",
+      "inp": 48,
+      "loaf": 0,
+      "runs": [
+        {
+          "inp": 32,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 48,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 48,
+          "loaf": 0,
+          "worst": null
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "chess-cell",
+      "key": "T09k",
+      "url": "/zhk/tihiy-zaton/shahmatka/k4/",
+      "inp": 64,
+      "loaf": 0,
+      "runs": [
+        {
+          "inp": 64,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 72,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 64,
+          "loaf": 0,
+          "worst": null
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "calc-slider",
+      "key": "T18:semeynaya-ipoteka",
+      "url": "/kak-kupit/semeynaya-ipoteka/",
+      "inp": 16,
+      "loaf": 0,
+      "runs": [
+        {
+          "inp": 16,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 16,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 16,
+          "loaf": 0,
+          "worst": null
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "plan-open",
+      "key": "T08:free",
+      "url": "/zhk/tihiy-zaton/kvartira/k4-118/",
+      "inp": 24,
+      "loaf": 0,
+      "runs": [
+        {
+          "inp": 16,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 24,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": 24,
+          "loaf": 0,
+          "worst": null
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "scroll:T01",
+      "key": "T01",
+      "url": "/",
+      "inp": null,
+      "loaf": 0,
+      "runs": [
+        {
+          "inp": null,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": null,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": null,
+          "loaf": 0,
+          "worst": null
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "scroll:T03:tz",
+      "key": "T03:tz",
+      "url": "/zhk/tihiy-zaton/",
+      "inp": null,
+      "loaf": 0,
+      "runs": [
+        {
+          "inp": null,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": null,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": null,
+          "loaf": 0,
+          "worst": null
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "scroll:T15",
+      "key": "T15",
+      "url": "/kvartiry/",
+      "inp": null,
+      "loaf": 0,
+      "runs": [
+        {
+          "inp": null,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": null,
+          "loaf": 0,
+          "worst": null
+        },
+        {
+          "inp": null,
+          "loaf": 0,
+          "worst": null
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "touch-cls",
+      "key": "T18:semeynaya-ipoteka",
+      "url": "/kak-kupit/semeynaya-ipoteka/",
+      "cls": 0
+    }
+  ]
+}
