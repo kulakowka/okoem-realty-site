@@ -13,16 +13,20 @@ export PATH=/opt/homebrew/opt/node@24/bin:$PATH
 
 PREVIEW=0
 MODE=open
+SKIP_OVERFLOW=0
 for a in "$@"; do
   case $a in
     --preview) PREVIEW=1 ;;
     --closed) MODE=closed ;;
+    # overflow-360 по 843 URL идёт 6+ ч; пропуск — только если он зелёный на том же коде (dist-report/logs/overflow-360.log)
+    --skip-overflow) SKIP_OVERFLOW=1 ;;
     *) echo "deploy-demo: неизвестный флаг $a"; exit 2 ;;
   esac
 done
 ((PREVIEW)) && MODE=closed # preview — всегда closed (зеркало не индексируем, D101)
 
 GATES=html-validate,budget,seo-assert,lint-ads,lint-content,feeds-assert,link-graph,overflow-360
+((SKIP_OVERFLOW)) && { GATES=${GATES%,overflow-360}; echo "deploy-demo: overflow-360 пропущен (--skip-overflow)"; }
 if [[ $MODE == open ]]; then
   [[ -f seo/epoch.lock ]] || { echo "deploy-demo: open — эпоха только из seo/epoch.lock (D7): коммит «re-anchor» с published-urls.lock"; exit 1; }
   EPOCH="$(tr -d '[:space:]' <seo/epoch.lock)"
