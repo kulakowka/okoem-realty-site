@@ -299,6 +299,13 @@
     font: 400 0.75rem/1rem var(--font-sans);
     white-space: nowrap;
   }
+  /* 320–343: «кв. 103 · 300 тыс. ₽/м²» теснит CTA — «Записаться» был в 2–3 px от рамки ([control-fit], overflow
+     03.12); цена — от поля бара 8, как правый край CTA */
+  @container bar (width < 21.5em) {
+    .lot-bar {
+      padding-inline-start: 0;
+    }
+  }
 
   @media (min-width: 37.5em) {
     .lot-top__buy .lot-cta {
