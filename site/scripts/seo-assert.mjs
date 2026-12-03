@@ -1260,8 +1260,8 @@ export function morphIssue(s) {
   if (/[{}]/.test(s)) return 'фигурная скобка';
   if (/(?<![\p{L}])(?:undefined|NaN|null)(?![\p{L}])/u.test(s)) return 'undefined/NaN/null';
   if (/г\.\s?о\./u.test(s)) return '«г. о.»';
-  // латиница — кроме римских кварталов («IV кв. 2027», токен {ready}) и слова «cookie» (T28d)
-  if (/[A-Za-z]/.test(s.replace(/(?<![A-Za-z])[IVX]{1,4}(?=\s?кв\.)/g, '').replace(/(?<![A-Za-z])cookie(?![A-Za-z])/gi, '')))
+  // латиница — кроме римских кварталов («IV кв. 2027», «II и IV кв. 2027» — токен {ready}) и слова «cookie» (T28d)
+  if (/[A-Za-z]/.test(s.replace(/(?<![A-Za-z])[IVX]{1,4}(?=(?:\s?(?:,|и|–|—)\s?[IVX]{1,4})*\s?кв\.)/g, '').replace(/(?<![A-Za-z])cookie(?![A-Za-z])/gi, '')))
     return 'латиница';
   return null;
 }
